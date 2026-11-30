@@ -28,7 +28,8 @@ class SplitAside(unittest.TestCase):
 class IsCommentary(unittest.TestCase):
     def test_meta_phrases(self):
         for text in ["Kubernetes-ו-NetExt? No, the phrase is:", "Wait, let me correct that",
-                     "the recognizer is cut off here", "I'm leaving it as is", "this may be misheard"]:
+                     "the recognizer is cut off here", "I'm leaving it as is", "this may be misheard",
+                     "Unintelligible.", "[inaudible]"]:
             with self.subTest(text=text):
                 self.assertTrue(_is_commentary(text, "x", "en"))
 

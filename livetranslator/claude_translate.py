@@ -71,7 +71,7 @@ _CLAUSE_END = re.compile(r"[,;:.!?]\s*$")
 _META = re.compile(
     r"\b(the (phrase|sentence|speaker|input|text) (is|says|means)|translation|translated|"
     r"wait,|let me|i think (you|this|it) mean|note:|did you mean|correction|fragment|"
-    r"recogni[sz]er|misheard|cut off|leaving it)\b",
+    r"recogni[sz]er|misheard|cut off|leaving it|unintelligible|inaudible)\b",
     re.IGNORECASE,
 )
 _LATIN_WORD = re.compile(r"[A-Za-z][A-Za-z'-]*")
