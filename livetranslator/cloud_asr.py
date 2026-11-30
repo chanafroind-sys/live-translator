@@ -35,11 +35,15 @@ def _wav_bytes(audio: np.ndarray, rate: int = 16000) -> bytes:
 
 
 class GroqRecognizer:
-    def __init__(self, language: str, model: str, make_fallback, timeout: float = 6.0):
+    def __init__(self, language: str, model: str, make_fallback, timeout: float = 6.0, to_english: bool = False):
+        """to_english=True ("turbo"): Whisper hears Hebrew and returns English
+        in the same call (Groq /translations), skipping the separate Claude
+        translation; faster, somewhat less accurate."""
         self.key = os.environ.get("GROQ_API_KEY", "")
         if not self.key:
             raise RuntimeError("GROQ_API_KEY is not set")
         self.language, self.model, self.timeout = language, model, timeout
+        self.to_english = to_english
         self._make_fallback, self._fallback = make_fallback, None
         self.context = ""
         self.failures = 0
@@ -63,12 +67,20 @@ class GroqRecognizer:
             audio = audio * (0.7 / peak)
         # verbose_json gives per-segment no_speech_prob, to drop what Whisper
         # "hears" in noise (its favourite in Hebrew: "תודה רבה.").
-        fields = {"model": self.model, "language": self.language, "response_format": "verbose_json", "temperature": "0"}
+        fields = {"model": self.model, "response_format": "verbose_json", "temperature": "0"}
+        if not self.to_english:  # the /translations endpoint only takes 'en'
+            fields["language"] = self.language
         # Whisper's prompt steers spelling: tech words people mix into Hebrew,
         # plus the last thing said for names/context.
         from .vocabulary import asr_hint
 
-        fields["prompt"] = (asr_hint() + self.context[-150:]) or " "
+        hint = asr_hint()
+        if self.to_english:
+            # Any Hebrew in the prompt makes Whisper transliterate ("Shalom
+            # Lechulam...") instead of translating: English-only hints.
+            hint = "".join(ch for ch in hint if not "֐" <= ch <= "׿")
+        fields["prompt"] = (hint + self.context[-150:]) or " "
+        path = "/openai/v1/audio/translations" if self.to_english else "/openai/v1/audio/transcriptions"
         boundary = uuid.uuid4().hex
         body = io.BytesIO()
         for k, v in fields.items():
@@ -83,7 +95,7 @@ class GroqRecognizer:
             if self.session is None:
                 self.session = net.Session("api.groq.com", self.timeout)  # kept alive between phrases
             with self.session.lock:
-                r = self.session.request("/openai/v1/audio/transcriptions", body.getvalue(), {
+                r = self.session.request(path, body.getvalue(), {
                     "Authorization": f"Bearer {self.key}",
                     "Content-Type": f"multipart/form-data; boundary={boundary}",
                 })

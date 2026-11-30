@@ -22,6 +22,7 @@ PANEL_BG, FG, MUTED = "#111418", "#F5F7FA", "#8A94A3"
 # (event, Hebrew label, state key, hotkey setting)
 ITEMS = [
     ("speak_toggle", "תרגום הדיבור שלי לאנגלית", "speak", "speak_hotkey"),
+    ("turbo_toggle", "טורבו: מהיר יותר, פחות מדויק", "turbo", "turbo_hotkey"),
     ("polish_toggle", "ניסוח משופר", "polish", "polish_hotkey"),
     ("window_toggle", "כתוביות של מה שהם אומרים", "visible", "window_hotkey"),
     ("narrate_toggle", "הקראה בעברית", "narrate", "narrate_hotkey"),
@@ -48,6 +49,14 @@ def rows(state: dict, settings) -> list[tuple[str, str, bool, str]]:
     return out
 
 
+def place_on_screen(x: int, y: int, screen_w: int, screen_h: int) -> tuple[int, int]:
+    """Saved position, pulled back inside the screen (a monitor may have been
+    unplugged or the resolution changed). No saved position: right edge."""
+    if x < 0 or y < 0:
+        return screen_w - SIZE - 24, int(screen_h * 0.62)
+    return min(x, screen_w - SIZE - 4), min(y, screen_h - SIZE - 4)
+
+
 def _rtl(text: str) -> str:
     return f"‏{text}‏"
 
@@ -60,9 +69,9 @@ class Bubble:
         self.win.attributes("-topmost", True)
         self.win.configure(bg=KEY)
         self.win.attributes("-transparentcolor", KEY)
-        x, y = settings.bubble_x, settings.bubble_y
-        if x < 0 or y < 0:  # first run: right edge, a bit above the taskbar
-            x, y = ui.root.winfo_screenwidth() - SIZE - 24, int(ui.root.winfo_screenheight() * 0.62)
+        x, y = place_on_screen(settings.bubble_x, settings.bubble_y,
+                               ui.root.winfo_vrootwidth() or ui.root.winfo_screenwidth(),
+                               ui.root.winfo_vrootheight() or ui.root.winfo_screenheight())
         self.win.geometry(f"{SIZE}x{SIZE}+{x}+{y}")
         self.canvas = tk.Canvas(self.win, width=SIZE, height=SIZE, bg=KEY, highlightthickness=0, cursor="hand2")
         self.canvas.pack()

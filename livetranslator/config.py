@@ -120,6 +120,12 @@ class Settings:
     # false starts, fillers, repetitions). Needs Claude. Ctrl+Alt+P.
     polish_hotkey: str = "ctrl+alt+p"
     polish_on_at_start: bool = False
+    # "Turbo" for your speech: Whisper translates while it listens (one cloud
+    # call, no Claude step) and a phrase ends after a shorter pause. Measured
+    # ~0.8 s faster per phrase, noticeably less accurate. Needs Groq.
+    turbo_hotkey: str = "ctrl+alt+f"
+    turbo_on_at_start: bool = False
+    turbo_silence_sec: float = 0.3
 
 
 def load_settings() -> Settings:

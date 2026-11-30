@@ -139,7 +139,11 @@ class SubtitleWindow:
             "narrate": bool(self.narrator and self.narrator.on.is_set()),
             "polish": self.polish_on,
             "explain": bool(self.explainer and self.explainer.on.is_set()),
+            "turbo": self.turbo_on,
         }
+
+    turbo_on = False
+    on_toggle_turbo = None
 
     explainer = None
     explanation = None
@@ -238,6 +242,14 @@ class SubtitleWindow:
                     msg = ("ניסוח משופר זמין רק עם Claude" if on is None
                            else "ניסוח משופר: " + ("פועל" if on else "כבוי (תרגום רגיל)"))
                     self.polish_on = bool(on)
+                    self._refresh_tray()
+                    if self.tray:
+                        self.tray.notify(msg)
+                elif kind == "turbo_toggle" and self.on_toggle_turbo:
+                    on = self.on_toggle_turbo()
+                    msg = ("מצב טורבו זמין רק עם Groq" if on is None
+                           else "טורבו: " + ("פועל (מהיר יותר, פחות מדויק)" if on else "כבוי"))
+                    self.turbo_on = bool(on)
                     self._refresh_tray()
                     if self.tray:
                         self.tray.notify(msg)

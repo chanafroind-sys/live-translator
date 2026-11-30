@@ -282,6 +282,8 @@ def run_live() -> None:
     holder["sp"] = sp
     ui.on_toggle_voice = sp.toggle_voice
     ui.on_toggle_polish = sp.toggle_polish
+    ui.on_toggle_turbo = sp.toggle_turbo
+    ui.turbo_on = s.turbo_on_at_start
     ui.polish_on = s.polish_on_at_start
     p = Pipeline(
         s,
@@ -323,6 +325,7 @@ def run_live() -> None:
             s.polish_hotkey: lambda: ui.post("polish_toggle"),
             s.explain_hotkey: lambda: ui.post("explain_toggle"),
             s.bubble_hotkey: lambda: ui.post("bubble_toggle"),
+            s.turbo_hotkey: lambda: ui.post("turbo_toggle"),
         })
     except Exception as e:
         print(f"[hotkey] unavailable: {e}", flush=True)  # tray menu still works

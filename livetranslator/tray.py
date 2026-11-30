@@ -34,6 +34,7 @@ class Tray:
             Item("הצג / הסתר כתוביות", lambda: post("window_toggle"), default=True),
             Item("הצג / הסתר כפתור צף", lambda: post("bubble_toggle")),
             Item("תרגום הדיבור שלי לאנגלית", lambda: post("speak_toggle"), checked=st("speak")),
+            Item("טורבו (מהיר יותר, פחות מדויק)", lambda: post("turbo_toggle"), checked=st("turbo")),
             Item("ניסוח משופר של מה שאני אומרת", lambda: post("polish_toggle"), checked=st("polish")),
             Item("הקראה בעברית של מה שהם אומרים", lambda: post("narrate_toggle"), checked=st("narrate")),
             Item("הסברים למונחים קשים", lambda: post("explain_toggle"), checked=st("explain")),

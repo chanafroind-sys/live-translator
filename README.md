@@ -76,6 +76,7 @@ Every number below was measured **end to end through the real virtual audio cabl
 | Streaming: the voice starts on the **first clause**, not the whole sentence | −0.3 s on long lines |
 | One kept-alive HTTPS connection per service | −0.1 to 0.3 s |
 | Polish mode | ±0 s: same call, different instructions (0.77 s vs 0.84 s) |
+| **Turbo mode** (one-call Whisper translation, shorter pause, fast voice) | **1.52 s → 0.57 s** to first English audio, at lower accuracy |
 
 A real sample from the test, Hebrew mixed with English tech terms:
 

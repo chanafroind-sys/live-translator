@@ -63,6 +63,18 @@ def find_devices(sc, mic_name: str, out_name: str):
     return mic, sc.default_speaker(), False
 
 
+class _TurboFallback:
+    """If Groq is unreachable in turbo mode: the normal two-step path, still
+    returning English so the rest of turbo works unchanged."""
+
+    def __init__(self, pipeline):
+        self.p = pipeline
+
+    def transcribe(self, audio):
+        hebrew = self.p.recognizer.transcribe(audio)
+        return self.p.translator.translate(hebrew) if hebrew else ""
+
+
 class SpeakPipeline:
     def __init__(self, settings, models_dir, on_line, on_status, on_error):
         self.s = settings
@@ -94,6 +106,44 @@ class SpeakPipeline:
             self.enabled.set()
         return self.enabled.is_set()
 
+    turbo = False
+    turbo_asr = None
+
+    def toggle_turbo(self) -> bool | None:
+        """Turbo: Whisper hears Hebrew and returns English in one call (no
+        separate translation step), and a shorter end-of-phrase pause.
+        While on it also uses the fast voice (Piper): the natural voice
+        alone takes 2-4 s to start on this laptop. Measured end of phrase ->
+        first English audio: 0.57 s turbo vs 1.52 s normal (both Piper),
+        noticeably less accurate. None = needs Groq (not available)."""
+        if not self.turbo and self.turbo_asr is None:
+            try:
+                from .cloud_asr import GroqRecognizer
+
+                self.turbo_asr = GroqRecognizer("he", self.s.groq_model, make_fallback=lambda: _TurboFallback(self),
+                                                to_english=True)
+            except RuntimeError:
+                return None
+        self.turbo = not self.turbo
+        if getattr(self, "voice", None) is not None:
+            self._use_voice("piper" if self.turbo else self.s.tts_engine)
+        print(f"[speak] turbo {'ON' if self.turbo else 'OFF'}", flush=True)
+        return self.turbo
+
+    def _use_voice(self, engine: str) -> None:
+        """Switch the voice in use without changing the saved preference."""
+        from copy import copy
+
+        from .engines import make_voice
+
+        voices = getattr(self, "voices", {})
+        if engine not in voices:
+            cfg = copy(self.s)
+            cfg.tts_engine = engine
+            voices[engine] = make_voice(cfg, self.models_dir)
+            self.voices = voices
+        self.voice = voices[engine]
+
     def toggle_polish(self) -> bool | None:
         """Switch 'polish my English' on/off. None = needs Claude (not available)."""
         tr = getattr(self, "translator", None)
@@ -106,15 +156,11 @@ class SpeakPipeline:
     def toggle_voice(self) -> str:
         """Switch the English voice: natural (Kokoro) <-> fast (Piper)."""
         from .config import save_setting
-        from .engines import make_voice
 
         new = "piper" if self.s.tts_engine == "kokoro" else "kokoro"
         self.s.tts_engine = new
-        voices = getattr(self, "voices", {})
-        if new not in voices:
-            voices[new] = make_voice(self.s, self.models_dir)
-            self.voices = voices
-        self.voice = voices[new]
+        if not self.turbo:  # turbo keeps the fast voice until it's turned off
+            self._use_voice(new)
         save_setting("tts_engine", new)
         print(f"[speak] voice -> {new}", flush=True)
         return new
@@ -191,6 +237,8 @@ class SpeakPipeline:
                 self.translator.polish = self.s.polish_on_at_start
             self.voice = make_voice(self.s, self.models_dir)
             self.voices = {self.s.tts_engine: self.voice}
+            if self.s.turbo_on_at_start:
+                self.toggle_turbo()
         except Exception as e:
             self.on_error(f"שגיאה בטעינת מודלי דיבור: {e}")
             return
@@ -265,6 +313,9 @@ class SpeakPipeline:
                 continue
             if not self.enabled.is_set():
                 continue
+            # Turbo ends a phrase after a shorter pause.
+            pause = self.s.turbo_silence_sec if self.turbo else self.s.silence_end_sec
+            seg.silence_frames = int(pause * SAMPLE_RATE / FRAME)
             phrase = seg.push(frame)
             if phrase is not None:
                 try:
@@ -287,6 +338,12 @@ class SpeakPipeline:
             if np.abs(audio).max() < 0.01:  # a bump or breath, not speech (speech here peaks ~0.04+)
                 continue
             t0 = time.time()
+            if self.turbo and self.turbo_asr:
+                english = self.turbo_asr.transcribe(audio)  # heard and translated in one call
+                print(f"[speak] turbo in {time.time() - t0:.1f}s: {english!r}", flush=True)
+                if english:
+                    self.texts.put((english, ended_at, True))
+                continue
             hebrew = self.recognizer.transcribe(audio)
             print(f"[speak] heard {len(audio) / SAMPLE_RATE:.1f}s (peak {np.abs(audio).max():.3f}), "
                   f"recognised in {time.time() - t0:.1f}s: {hebrew!r}", flush=True)
@@ -295,19 +352,23 @@ class SpeakPipeline:
             if hebrew:
                 # Hand off: the next phrase is recognised while this one is
                 # being translated and voiced.
-                self.texts.put((hebrew, ended_at))
+                self.texts.put((hebrew, ended_at, False))
 
     def _voice_loop(self) -> None:
         while not self.stopping.is_set():
             try:
-                hebrew, ended_at = self.texts.get(timeout=0.2)
+                text, ended_at, is_english = self.texts.get(timeout=0.2)
             except queue.Empty:
                 continue
             if not self.enabled.is_set():
                 continue
             t0 = time.time()
+            hebrew = "" if is_english else text
             stream = getattr(self.translator, "translate_stream", None)
-            clauses = stream(hebrew) if stream else [self.translator.translate(hebrew)]
+            if is_english:  # turbo: already English
+                clauses = [text]
+            else:
+                clauses = stream(text) if stream else [self.translator.translate(text)]
             parts, first_audio = [], None
             for clause in clauses:  # voice each clause as soon as Claude writes it
                 if not clause or not self.enabled.is_set():

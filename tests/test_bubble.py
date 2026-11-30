@@ -5,7 +5,7 @@
 import unittest
 
 from livetranslator.config import Settings
-from livetranslator.ui_bubble import BLUE, GREEN, GREY, ITEMS, bubble_color, rows
+from livetranslator.ui_bubble import BLUE, GREEN, GREY, ITEMS, SIZE, bubble_color, place_on_screen, rows
 
 
 class BubbleColor(unittest.TestCase):
@@ -32,6 +32,21 @@ class Rows(unittest.TestCase):
     def test_every_row_has_a_hebrew_label(self):
         for _event, label, _on, _hk in rows({}, Settings()):
             self.assertTrue(any("֐" <= ch <= "׿" for ch in label))
+
+
+class PlaceOnScreen(unittest.TestCase):
+    def test_no_saved_position_goes_to_right_edge(self):
+        x, y = place_on_screen(-1, -1, 1920, 1080)
+        self.assertEqual(x, 1920 - SIZE - 24)
+
+    def test_position_off_screen_is_pulled_back(self):
+        # e.g. saved on a second monitor that is now unplugged
+        x, y = place_on_screen(3500, 2000, 1920, 1080)
+        self.assertLessEqual(x + SIZE, 1920)
+        self.assertLessEqual(y + SIZE, 1080)
+
+    def test_position_on_screen_is_kept(self):
+        self.assertEqual(place_on_screen(800, 400, 1920, 1080), (800, 400))
 
 
 if __name__ == "__main__":
