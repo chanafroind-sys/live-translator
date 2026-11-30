@@ -32,6 +32,7 @@ class Tray:
         st = lambda k: (lambda item: bool(self.get_state()[k]))  # noqa: E731
         menu = Menu(
             Item("הצג / הסתר כתוביות", lambda: post("window_toggle"), default=True),
+            Item("הצג / הסתר כפתור צף", lambda: post("bubble_toggle")),
             Item("תרגום הדיבור שלי לאנגלית", lambda: post("speak_toggle"), checked=st("speak")),
             Item("ניסוח משופר של מה שאני אומרת", lambda: post("polish_toggle"), checked=st("polish")),
             Item("הקראה בעברית של מה שהם אומרים", lambda: post("narrate_toggle"), checked=st("narrate")),

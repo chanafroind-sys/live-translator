@@ -143,6 +143,7 @@ class SubtitleWindow:
 
     explainer = None
     explanation = None
+    bubble = None
     polish_on = False
     on_toggle_polish = None
 
@@ -240,6 +241,8 @@ class SubtitleWindow:
                     self._refresh_tray()
                     if self.tray:
                         self.tray.notify(msg)
+                elif kind == "bubble_toggle" and self.bubble:
+                    self.bubble.toggle_visible()
                 elif kind == "notify":
                     if self.tray:
                         self.tray.notify(args[0])

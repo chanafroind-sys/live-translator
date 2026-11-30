@@ -322,6 +322,7 @@ def run_live() -> None:
             s.narrate_hotkey: lambda: ui.post("narrate_toggle"),
             s.polish_hotkey: lambda: ui.post("polish_toggle"),
             s.explain_hotkey: lambda: ui.post("explain_toggle"),
+            s.bubble_hotkey: lambda: ui.post("bubble_toggle"),
         })
     except Exception as e:
         print(f"[hotkey] unavailable: {e}", flush=True)  # tray menu still works
@@ -339,6 +340,9 @@ def run_live() -> None:
         ui.visible = False
         ui.root.withdraw()
         ui.tray.refresh()
+    from .ui_bubble import Bubble
+
+    ui.bubble = Bubble(ui, s)
     p.start()
     sp.start()
 

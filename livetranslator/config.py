@@ -78,6 +78,13 @@ class Settings:
     window_hotkey: str = "ctrl+alt+s"
     start_hidden: bool = True
 
+    # Floating bubble with every switch (ui_bubble.py). Position is
+    # remembered; -1 = default place on the right edge.
+    bubble_visible: bool = True
+    bubble_x: int = -1
+    bubble_y: int = -1
+    bubble_hotkey: str = "ctrl+alt+b"
+
     # ---- Speaking direction: your Hebrew -> English voice --------------
     # Hebrew needs the "small" model; "base" garbles Hebrew.
     speak_whisper_model: str = "small"

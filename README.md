@@ -39,7 +39,8 @@ From there, every feature came from asking *"what would make a real conversation
 | 9 | **My own vocabulary** | Israelis mix English tech words into Hebrew ("עשיתי דיפלוי לפרודקשן"). A personal terms file makes sure *my* words, names and companies come out right. |
 | 10 | **"Polish" mode on a hotkey** | When I want to sound my best, the same meaning comes out in cleaner, professional English, without false starts or "um". It never adds anything I didn't say. |
 | 11 | **Explanations of hard terms, after the translation** | If they use jargon I don't know, I get a short Hebrew explanation tailored to what *I* already know. It arrives *after* the translation, so it never delays what they actually said. |
-| 12 | **Documented and measured** | Every claim about speed is measured end to end, and the project is fully documented for whoever picks it up next. |
+| 12 | **One floating button instead of shortcuts** | Nobody remembers five hotkeys mid-interview. A small bubble that follows you across screens shows every switch and what's on right now. |
+| 13 | **Documented and measured** | Every claim about speed is measured end to end, and the project is fully documented for whoever picks it up next. |
 
 ---
 
@@ -52,6 +53,7 @@ From there, every feature came from asking *"what would make a real conversation
 | ✍️ | **Polish mode** | *"אני בעצם, אממ, עבדתי שם על, על הרבה דברים של בקאנד"* → *"I actually worked on a lot of backend things there."* |
 | 💡 | **Term explanations** | *"…eventual consistency with an outbox pattern?"* → 💡 a short Hebrew explanation of each term. |
 | 📚 | **Personal vocabulary** | Names, companies and tech terms recognized and translated exactly as you want. |
+| 🫧 | **One floating button** | An always-on-top bubble you can drag anywhere. Click it to see every switch and whether it's on, with no shortcuts to remember. |
 | 🔒 | **Works anywhere** | Falls back to fully offline processing, and always restores your real microphone when it closes. |
 
 ---
@@ -172,6 +174,7 @@ livetranslator/
 ├── guard.py             always restores the real microphone
 ├── hotkeys.py           global hotkeys
 ├── vocabulary.py        personal terms → recognition hints + translation glossary
+├── ui_bubble.py         floating bubble with every switch and its live state
 └── ui.py / tray.py      RTL subtitle overlay and system-tray menu
 tools/                   end-to-end tests through the real audio devices, setup scripts
 ```
