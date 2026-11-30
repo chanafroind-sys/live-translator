@@ -169,4 +169,12 @@ class Bubble:
     # ---- live state -----------------------------------------------------
     def _refresh(self) -> None:
         self.canvas.itemconfigure(self.circle, fill=bubble_color(self.ui.state()))
+        self._ticks = getattr(self, "_ticks", 0) + 1
+        if self.visible and self._ticks % 5 == 0:
+            # Other "always on top" windows can cover the bubble; put it
+            # back in front every ~2 s (seen live: the bubble "vanished").
+            self.win.attributes("-topmost", True)
+            self.win.lift()
+            if self.panel:
+                self.panel.lift()
         self.ui.root.after(400, self._refresh)
