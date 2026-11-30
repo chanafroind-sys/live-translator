@@ -70,10 +70,18 @@ directions."""
 _CLAUSE_END = re.compile(r"[,;:.!?]\s*$")
 _META = re.compile(
     r"\b(the (phrase|sentence|speaker|input|text) (is|says|means)|translation|translated|"
-    r"wait,|let me|i think (you|this|it) mean|note:|did you mean|correction|fragment)\b",
+    r"wait,|let me|i think (you|this|it) mean|note:|did you mean|correction|fragment|"
+    r"recogni[sz]er|misheard|cut off|leaving it)\b",
     re.IGNORECASE,
 )
 _LATIN_WORD = re.compile(r"[A-Za-z][A-Za-z'-]*")
+_ASIDE = re.compile(r"[\n(\[]")
+
+
+def split_aside(chunk: str) -> tuple[str, bool]:
+    """(text before a line break / parenthesis / bracket, whether one was found)."""
+    m = _ASIDE.search(chunk)
+    return (chunk[: m.start()], True) if m else (chunk, False)
 
 
 def _is_commentary(clause: str, source: str, target: str) -> bool:
@@ -174,17 +182,19 @@ class ClaudeTranslator:
                 buf, refused = "", False
                 for clause, done, refusal in _sse_clauses(r):
                     refused = refused or refusal
-                    if "\n" in clause:
-                        # Only the first line is the translation; anything after
-                        # a line break would be commentary. Stop reading here
-                        # (the API rejects "\n" as a stop sequence) and drop
-                        # the half-read connection.
-                        buf += clause.split("\n", 1)[0]
+                    before, aside = split_aside(clause)
+                    if aside:
+                        # Spoken translation never needs a second line or a
+                        # parenthesis; what follows is the model's own note
+                        # (seen live: "(the recognizer is cut off here...)").
+                        # Stop reading here (the API rejects "\n" as a stop
+                        # sequence) and drop the half-read connection.
+                        buf += before
                         if buf.strip() or sent_any:
                             session.conn.close()
                             session.conn = None
                             break
-                        continue  # leading blank line: keep going
+                        continue  # leading blank line / aside: keep going
                     buf += clause
                     if done or (_CLAUSE_END.search(buf) and len(buf.split()) >= 3):
                         piece = buf.strip()
