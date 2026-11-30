@@ -63,6 +63,25 @@ def find_devices(sc, mic_name: str, out_name: str):
     return mic, sc.default_speaker(), False
 
 
+MAX_BACKLOG_FRAMES = 3  # ~90 ms of your voice may wait for the output
+
+
+def catch_up(q: "queue.Queue[np.ndarray]", frame: np.ndarray) -> np.ndarray:
+    """Keep the pass-through delay from growing.
+
+    The mic and the virtual cable run on slightly different clocks, so over a
+    long call frames pile up between them, and your plain voice was arriving
+    later and later (up to 1.5 s, the old queue size). If more than
+    MAX_BACKLOG_FRAMES are waiting, drop the oldest and play the newest.
+    """
+    while q.qsize() > MAX_BACKLOG_FRAMES:
+        try:
+            frame = q.get_nowait()
+        except queue.Empty:
+            break
+    return frame
+
+
 class _TurboFallback:
     """If Groq is unreachable in turbo mode: the normal two-step path, still
     returning English so the rest of turbo works unchanged."""
@@ -204,6 +223,7 @@ class SpeakPipeline:
                         frame = self.mix_frames.get(timeout=0.2)
                     except queue.Empty:
                         continue
+                    frame = catch_up(self.mix_frames, frame)
                     on = self.enabled.is_set()
                     # In test mode (no virtual cable) the output is your own
                     # speakers, so don't echo your voice back at you.
