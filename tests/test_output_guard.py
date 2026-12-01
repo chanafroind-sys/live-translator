@@ -33,6 +33,19 @@ class IsCommentary(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertTrue(_is_commentary(text, "x", "en"))
 
+    def test_real_sentences_with_one_meta_word_pass(self):
+        # Dropped live before: the interviewer heard nothing at all.
+        for text, source in [("Hold on, let me close the mic for you.", "רגע, אני אסגור לך את המיקרופון."),
+                             ("Let me explain how we scaled it.", "תנו לי להסביר איך הגדלנו את זה."),
+                             ("I started with my own translation.", "התחלתי עם תרגום שלי."),
+                             ("I built a real-time translation app, and let me show you.",
+                              "בניתי אפליקציה לתרגום בזמן אמת, ותנו לי להראות לכם.")]:
+            with self.subTest(text=text):
+                self.assertFalse(_is_commentary(text, source, "en"))
+
+    def test_two_weak_meta_words_are_commentary(self):
+        self.assertTrue(_is_commentary("Wait, the translation should be: hello", "שלום", "en"))
+
     def test_hebrew_target_rejects_unsaid_english(self):
         self.assertTrue(_is_commentary("Kubernetes-ו-NetExt? No, the phrase is", "Outputs", "he"))
 

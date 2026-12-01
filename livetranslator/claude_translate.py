@@ -72,12 +72,19 @@ Israelis write them in Hebrew letters (e.g. דיפלוי, קוברנטיס, מי
 directions."""
 
 _CLAUSE_END = re.compile(r"[,;:.!?]\s*$")
+# Only an interpreter says these about its input.
 _META = re.compile(
-    r"\b(the (phrase|sentence|speaker|input|text) (is|says|means)|translation|translated|"
-    r"wait,|let me|i think (you|this|it) mean|note:|did you mean|correction|fragment|"
-    r"recogni[sz]er|misheard|cut off|leaving it|unintelligible|inaudible)\b",
+    r"\b(the (phrase|sentence|speaker|input|text) (is|says|means)|i think (you|this|it) mean|"
+    r"note:|did you mean|recogni[sz]er|misheard|leaving it|unintelligible|inaudible)\b",
     re.IGNORECASE,
 )
+# A speaker says these too ("let me explain", "I built a translation app"):
+# commentary only when two come together ("Wait, let me correct that").
+# Measured on 72 of her real phrases: one-word matches dropped 3 real sentences.
+_META_WEAK = re.compile(r"\b(?:translation|translated|translate|let me|correct(?:ion)?|fragment|cut off)\b|\bwait,",
+                        re.IGNORECASE)
+# The speaker talked about translating: "translat..." in the output is hers.
+_SAID_TRANSLATE = re.compile(r"תרג|translat", re.IGNORECASE)
 _LATIN_WORD = re.compile(r"[A-Za-z][A-Za-z'-]*")
 _ASIDE = re.compile(r"[\n(\[]")
 
@@ -96,6 +103,11 @@ def _is_commentary(clause: str, source: str, target: str) -> bool:
     in what they said (names and terms they did say are fine).
     """
     if _META.search(clause):
+        return True
+    weak = [m.group(0).lower() for m in _META_WEAK.finditer(clause)]
+    if _SAID_TRANSLATE.search(source):
+        weak = [w for w in weak if not w.startswith("translat")]
+    if len(weak) >= 2:
         return True
     if target == "he":
         said = {w.lower() for w in _LATIN_WORD.findall(source)}

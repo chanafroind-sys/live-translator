@@ -195,6 +195,20 @@ setx ANTHROPIC_API_KEY "המפתח-שלך"
 - **מונחים טכניים** מקובץ `vocabulary.txt` נשלחים לזיהוי, ולכן יוצא "Back End" ו-"Microservices" ולא "בקנט".
 - **דרוש:** הרשאת Speech to Text במפתח ElevenLabs. בלעדיה, בלי אינטרנט, או בטורבו, התוכנה עוברת לבד לחיתוך לפי הקול (הסעיף הקודם). כיבוי: `"speak_stream_asr": false`.
 
+**כמה טוב מזוהה הקול שלך:** מקליטים את עצמך קוראת את `tools\reading_test.he.txt` (כדקה):
+```powershell
+.venv\Scripts\python tools\record_voice.py
+```
+ההקלטה נשמרת ב-`recordings\`, שלא עולה ל-GitHub. אחר כך מודדים כמה מילים הזיהוי פספס, בהקשבה הרציפה ובחיתוך לפי הקול:
+```powershell
+.venv\Scripts\python tools\measure_speak.py recordings\<הקובץ>.wav tools\reading_test.he.txt
+```
+```powershell
+.venv\Scripts\python tools\measure_speak.py recordings\<הקובץ>.wav tools\reading_test.he.txt --mode phrase
+```
+
+**משפט שלם לא נעלם יותר:** השומר מפני "הערות" של Claude זרק משפט שלם בגלל מילה אחת כמו "let me" או "translation". על 72 משפטים אמיתיים שלך הוא השמיט 3 ("Hold on, let me close the mic for you"). עכשיו משפט נזרק רק בגלל הערה מובהקת ("the phrase is", "misheard"), או שתי מילים כאלה יחד. "translation" נשאר כשאמרת "תרגום".
+
 נמדד דרך הכבל, על אותם משפטים ארוכים: כל 8 הקטעים זוהו ותורגמו נכון ובשלמותם. כל קטע התחיל להישמע באנגלית 0.7–2.1 שניות אחרי שהזיהוי סיים אותו, כשנייה אחרי שנאמר.
 
 ## ניסוח משופר של מה שאת אומרת
