@@ -41,7 +41,11 @@ redesign, "פרילנס" = freelance.
 Your reply is spoken aloud to the other side the moment you write it. Reply \
 with the translation only, on a single line: never a comment, a correction \
 of yourself, an alternative, quotes, or a note about the input. If the \
-phrase is an unfinished fragment, translate the fragment as is. If it is \
+phrase is an unfinished fragment, translate the fragment as is. Phrases are \
+often cut mid-sentence: when the new phrase continues the last line, \
+translate it so that it reads naturally right after your previous \
+translation (same sentence, correct word order and agreement), without \
+repeating what was already said. If it is \
 only a filler sound (uh, um, אה, אממ) or unintelligible, reply with a single \
 "-".{glossary}{target_rules}"""
 
@@ -124,7 +128,10 @@ class ClaudeTranslator:
             for mode, task in (("translate", TASK_TRANSLATE), ("polish", TASK_POLISH))
         }
         self.polish = False
-        self.history: deque[str] = deque(maxlen=5)
+        # [source, translation] of the last lines: with the translation in
+        # view, a phrase that continues a cut sentence is translated as its
+        # continuation instead of as a broken sentence of its own.
+        self.history: deque[list[str]] = deque(maxlen=6)
         self.failures = 0
         self.retry_at = 0.0
         # Own kept-alive connection per direction, so they never wait on each other.
@@ -138,8 +145,14 @@ class ClaudeTranslator:
         """Yield the translation clause by clause as Claude writes it."""
         if not text:
             return
-        context = "\n".join(self.history)
-        self.history.append(text)
+        context = "\n".join(f"{src}\n  = {tgt}" if tgt else src for src, tgt in self.history)
+        line = [text, ""]
+        self.history.append(line)
+        for piece in self._stream(text, context):
+            line[1] = f"{line[1]} {piece}".strip()
+            yield piece
+
+    def _stream(self, text: str, context: str):
         # After repeated errors (offline, blocked, bad key) stop waiting on
         # the network for a while, then try again.
         if self.failures >= 3:
@@ -153,7 +166,7 @@ class ClaudeTranslator:
         terms = glossary()
         prompt = (
             (f"Speaker's own terms (the recognizer may write them in Hebrew letters):\n{terms}\n\n" if terms else "")
-            + (f"Earlier lines (context only):\n{context}\n\n" if context else "")
+            + (f"Earlier lines and how you translated them (context only):\n{context}\n\n" if context else "")
             + f"New phrase:\n{text}"
             # Repeated at the end, where a small fast model follows it best.
             + ("\n\n(Hebrew letters only, also for names and terms. Example: \"I worked on Java and "

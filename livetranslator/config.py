@@ -87,6 +87,16 @@ class Settings:
     bubble_y: int = -1
     bubble_hotkey: str = "ctrl+alt+b"
 
+    # ---- Their English -> your Hebrew, streamed (incoming_stream.py) ----
+    # With ELEVENLABS_API_KEY (needs the "Speech to Text" permission) their
+    # words arrive while they speak and each clause is translated at once,
+    # instead of waiting for a pause. Off or unavailable: the phrase path.
+    stream_asr: bool = True
+    # A clause goes to translation once it has this many words...
+    stream_min_words: int = 4
+    # ...and the end of what they said is final after this much silence.
+    stream_silence_sec: float = 0.3
+
     # ---- Speaking direction: your Hebrew -> English voice --------------
     # Hebrew needs the "small" model; "base" garbles Hebrew.
     speak_whisper_model: str = "small"

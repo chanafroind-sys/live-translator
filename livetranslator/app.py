@@ -96,9 +96,50 @@ class Pipeline:
             self.on_error(f"שגיאה בטעינת מודלים: {e}")
             return
         self.capture = self._open_capture()
+        self.stream = self._start_stream()
+        if self.stream:
+            threading.Thread(target=self._stream_feed, daemon=True, name="stream-feed").start()
+        else:
+            self._start_phrase_path()
+        self.on_ready()
+
+    def _start_phrase_path(self) -> None:
         threading.Thread(target=self._segment_loop, daemon=True, name="segment").start()
         threading.Thread(target=self._work_loop, daemon=True, name="work").start()
-        self.on_ready()
+
+    def _start_stream(self):
+        """Streaming recognition (clause by clause) when available, else None."""
+        import os
+
+        if not (self.s.stream_asr and os.environ.get("ELEVENLABS_API_KEY")):
+            return None
+        from .incoming_stream import StreamingIncoming
+
+        print("[asr] en: ElevenLabs realtime (clause by clause)", flush=True)
+        return StreamingIncoming(
+            self.s, self.translator, self.on_line, on_partial=self.on_partial,
+            get_narrator=lambda: self.narrator, get_explainer=lambda: self.explainer,
+        )
+
+    def _stream_feed(self) -> None:
+        """Frames -> the stream; switch to the phrase path if it fails."""
+        while not self.stopping.is_set():
+            if self.stream.failed:
+                why = " (במפתח ElevenLabs חסרה הרשאת Speech to Text)" if "speech_to_text" in self.stream.failed else ""
+                self.on_error(f"תרגום זורם לא זמין{why}: עובר לתרגום לפי משפטים")
+                print(f"[asr] streaming unavailable ({self.stream.failed}): phrase path", flush=True)
+                self.stream.close()
+                self._start_phrase_path()
+                return
+            try:
+                frame = self.frames.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            if self.narrator and self.narrator.busy() and not getattr(self.capture, "excludes_self", False):
+                continue  # plain loopback hears our own Hebrew voice: skip it
+            if self.active():
+                self.stream.push(frame)
+        self.stream.close()
 
     def _open_capture(self):
         """Hear what the PC plays, preferably without our own narration."""

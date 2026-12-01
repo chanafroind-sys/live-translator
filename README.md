@@ -170,6 +170,9 @@ livetranslator/
 ├── narrate.py           Hebrew narration + other apps turned down (restored on exit)
 ├── process_loopback.py  capture every app except this one (WASAPI, raw COM)
 ├── cloud_asr.py         Groq Whisper with noise filtering
+├── incoming_stream.py   their English → Hebrew clause by clause, while they talk
+├── stream_asr.py        ElevenLabs realtime speech recognition (WebSocket)
+├── stream_cut.py        cuts the live transcript into stable, complete clauses
 ├── claude_translate.py  streamed, context-aware translation + polish mode
 ├── explain.py           personalized term explanations
 ├── engines.py           local Whisper / NLLB / Piper / Kokoro fallbacks
