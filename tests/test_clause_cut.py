@@ -12,7 +12,8 @@ from unittest import mock
 import numpy as np
 
 from livetranslator.audio import FRAME, SAMPLE_RATE
-from livetranslator.clause_cut import ClauseSegmenter, is_cut_hallucination
+from livetranslator.clause_cut import is_cut_hallucination, make_speech_segmenter
+from livetranslator.config import Settings
 from livetranslator.cloud_asr import GroqRecognizer
 
 RNG = np.random.default_rng(0)
@@ -27,7 +28,7 @@ def _speech(sec):
     return (0.1 * np.sin(2 * np.pi * 220 * t)).astype(np.float32) + _noise(sec)
 
 
-def _comma(sec=0.25):
+def _comma(sec=0.4):
     """A comma pause: breath and room noise, well above silence, far below words."""
     return _noise(sec, level=0.002)
 
@@ -42,22 +43,30 @@ def _feed(seg, audio):
     return out
 
 
-def _segmenter(clause_sec=1.2, cap_sec=4.0):
-    return ClauseSegmenter(0.012, 0.4, cap_sec, clause_sec, 0.15)
+def _segmenter():
+    return make_speech_segmenter(Settings())  # the shipped defaults
 
 
 class ClauseCut(unittest.TestCase):
     def test_cuts_at_a_comma_without_waiting_for_silence(self):
-        audio = np.concatenate([_noise(1), _speech(2), _comma(), _speech(1), _noise(1)])
+        audio = np.concatenate([_noise(1), _speech(3), _comma(), _speech(1), _noise(1)])
         phrases = _feed(_segmenter(), audio)
         self.assertEqual(len(phrases), 2)
         ended, _, _ = phrases[0]
-        self.assertGreater(ended, 3.1)  # inside the comma...
-        self.assertLess(ended, 3.25)  # ...0.15 s into it, not after 0.4 s of silence
+        self.assertGreater(ended, 4.25)  # inside the comma...
+        self.assertLess(ended, 4.4)  # ...0.3 s into it, before it would count as the end
 
     def test_no_cut_at_a_comma_before_the_clause_length(self):
-        audio = np.concatenate([_noise(1), _speech(0.6), _comma(), _speech(1.5), _noise(1)])
+        audio = np.concatenate([_noise(1), _speech(1.5), _comma(), _speech(1.5), _noise(1)])
         self.assertEqual(len(_feed(_segmenter(), audio)), 1)
+
+    def test_short_gaps_between_words_are_not_commas(self):
+        # Real speech dips ~0.15 s between words; cutting there gave
+        # one-word phrases that Whisper misheard.
+        words = [part for _ in range(7) for part in (_speech(0.4), _comma(0.15))]
+        phrases = _feed(_segmenter(), np.concatenate([_noise(1), *words, _noise(1)]))
+        self.assertEqual(len(phrases), 2)
+        self.assertGreater(phrases[0][1], 3.5)  # cut only at the 4 s cap
 
     def test_cap_cuts_at_the_quietest_moment_and_keeps_every_word(self):
         gap = _noise(0.06)  # too short to be a comma

@@ -121,9 +121,11 @@ class Settings:
     original_voice_gain: float = 0.0
     mic_speech_threshold: float = 0.012
     # Your speech is translated clause by clause (clause_cut.py): once a phrase
-    # is this long, it ends at the next comma-sized pause...
-    speak_clause_sec: float = 1.2
-    speak_clause_pause_sec: float = 0.15
+    # is this long, it ends at the next comma-sized pause. Real speech dips
+    # ~0.15 s between words: 1.2 s / 0.15 s cut after every word or two and
+    # Whisper misheard the fragments, so: half a sentence, a real pause.
+    speak_clause_sec: float = 2.5
+    speak_clause_pause_sec: float = 0.3
     # ...and is cut here even without a pause (subtitles use max_phrase_sec).
     speak_max_phrase_sec: float = 4.0
     speak_on_at_start: bool = False
