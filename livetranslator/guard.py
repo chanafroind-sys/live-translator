@@ -33,7 +33,7 @@ def restore() -> None:
     import soundcard as sc
 
     from .app import _set_default_mic
-    from .narrate import restore_saved_volumes
+    from .duck import restore_saved_volumes
 
     if "cable" in sc.default_microphone().name.lower():
         real = next((m.name for m in sc.all_microphones() if "cable" not in m.name.lower()), None)

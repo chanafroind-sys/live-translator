@@ -73,7 +73,7 @@ class Settings:
     explain_on_at_start: bool = False
     hebrew_voice: str = "he_IL-saspeech-medium"
     # While narrating, other apps (Zoom, browser) play at this share of their volume.
-    duck_volume: float = 0.3
+    duck_volume: float = 0.25  # soft: still hear his voice and tone
     narration_volume: float = 1.0
     # Show / hide the subtitles window. While hidden, subtitles are paused
     # (nothing is transcribed) and the app lives as an icon by the clock.

@@ -1,7 +1,9 @@
 """Floating bubble: one round button, always on top, with every switch.
 
 Click the bubble to open a small panel listing each feature with its
-current state ("פועל" / "כבוי"); click a row to switch it. Drag the bubble
+current state ("פועל" / "כבוי"); click a row to switch it. Below the rows,
+two volume sliders (ui_volume.py): the English under the Hebrew, and the
+Hebrew itself. Drag the bubble
 anywhere (any monitor); its position is remembered. "הסתר כפתור" hides it,
 and the tray menu (or Ctrl+Alt+B) brings it back.
 
@@ -13,6 +15,8 @@ Entry point: Bubble(ui, settings), created by app.run_live().
 from __future__ import annotations
 
 import tkinter as tk
+
+from .ui_volume import volume_sliders
 
 SIZE = 54
 KEY = "#010203"  # transparent colour around the circle
@@ -147,6 +151,7 @@ class Bubble:
             keys.pack(side="right", padx=(0, 8))
             for w in (row, pill, name, keys):
                 w.bind("<Button-1>", lambda _e, ev=event: self._click(ev))
+        volume_sliders(self.panel, self.ui, self.s)
         bottom = tk.Frame(self.panel, bg=PANEL_BG)
         bottom.pack(fill="x", padx=10, pady=(6, 8))
         for text, cmd in ((_rtl("יציאה מהתוכנה"), lambda: self.ui.post("quit")),

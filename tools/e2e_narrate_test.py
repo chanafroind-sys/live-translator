@@ -69,7 +69,7 @@ def main(wav: str) -> None:
     finally:
         app.terminate()
         app.wait()
-        from livetranslator.narrate import restore_saved_volumes
+        from livetranslator.duck import restore_saved_volumes
 
         restore_saved_volumes()  # terminate() skips the app's own cleanup
         cfg.write_text(backup, encoding="utf-8") if backup is not None else cfg.unlink()

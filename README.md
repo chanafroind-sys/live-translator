@@ -30,7 +30,7 @@ From there, every feature came from asking *"what would make a real conversation
 |:-:|---|---|
 | 1 | **Live on the microphone and speakers, not inside an app** | One tool for Zoom, Meet, Teams, browser-based tools, recorded lessons and videos. Nothing to install in the app. |
 | 2 | **Two independent directions, each with its own switch** | Sometimes I only need to *understand* them, sometimes only to *be understood*. Each direction has its own hotkey (`Ctrl+Alt+Y`, `Ctrl+Alt+H`). |
-| 3 | **Original quiet, translation loud** | Hearing the real voice underneath keeps tone and timing; the translation on top carries the meaning. When I hear Hebrew narration, the other apps are turned down to 30%. |
+| 3 | **Original quiet, translation loud** | Hearing the real voice underneath keeps tone and timing; the translation on top carries the meaning. When I hear Hebrew narration, the other apps are turned down to 25%. |
 | 4 | **They hear only the translation** | While translating, my Hebrew is muted, so the other side hears one clean English voice and not two languages over each other. |
 | 5 | **Cloud *or* local, by situation** | The cloud is fast and accurate; local works with no internet, on a filtered network, or when privacy matters. The app chooses automatically and says when it switched. |
 | 6 | **Invisible until needed** | It lives in the system tray, not in a window that gets in the way. Subtitles appear only on demand, and nothing is transcribed while they're hidden. |

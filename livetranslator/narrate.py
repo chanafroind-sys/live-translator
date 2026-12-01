@@ -1,47 +1,23 @@
 """Hebrew narration of the subtitles: hear the translation, original quieter.
 
-While narration is on, every other app's volume (Zoom, Chrome, ...) is
-lowered to `duck_volume` through Windows' per-app mixer, and our Hebrew voice
-plays at full volume. Volumes are restored when narration is switched off or
-the app exits.
+While narration is on, every other app (Zoom, Chrome, ...) is lowered to
+`duck_volume` (duck.py), even apps that start playing later, and our Hebrew
+voice plays at full volume. Volumes are restored when narration is switched
+off or the app exits.
 
 The subtitles listen to "what the PC plays", which now includes our own
 Hebrew voice; `busy()` lets the pipeline ignore audio while we speak.
 """
 from __future__ import annotations
 
-import os
 import queue
 import threading
 import time
 import warnings
 
-import json
-
 import numpy as np
 
-from .config import ROOT
-
-# Original per-app volumes, on disk while they are lowered, so a crash or a
-# forced close can never leave Zoom/Chrome quiet: the next start (or
-# restore_saved_volumes()) puts them back.
-SAVED = ROOT / "ducked_volumes.json"
-
-
-def restore_saved_volumes() -> None:
-    if not SAVED.exists():
-        return
-    try:
-        from pycaw.pycaw import AudioUtilities
-
-        saved = json.loads(SAVED.read_text(encoding="utf-8"))
-        for s in AudioUtilities.GetAllSessions():
-            if s.Process and s.Process.name() in saved:
-                s.SimpleAudioVolume.SetMasterVolume(float(saved[s.Process.name()]), None)
-        SAVED.unlink()
-        print("[narrate] restored app volumes from last run", flush=True)
-    except Exception as e:
-        print(f"[narrate] could not restore saved volumes: {e}", flush=True)
+from .duck import Ducker, restore_saved_volumes
 
 
 class Narrator:
@@ -56,8 +32,8 @@ class Narrator:
         self.quiet_until = 0.0
         self.speaking = False  # from taking a text until its audio has played
         self.voice = None
-        self.saved_volumes: dict = {}
         restore_saved_volumes()  # left over from a crash / forced close
+        self.ducker = Ducker(settings)
         threading.Thread(target=self._loop, daemon=True, name="narrate").start()
         # Loading the Hebrew voice (with its niqqud model) takes ~8 s: do it
         # now, in the background, so the first narration isn't late.
@@ -81,12 +57,12 @@ class Narrator:
     def set(self, on: bool) -> None:
         if on:
             self.on.set()
-            self._duck()
+            self.ducker.duck()
         else:
             self.on.clear()
             while not self.texts.empty():
                 self.texts.get_nowait()
-            self._restore()
+            self.ducker.restore()
 
     def toggle(self) -> bool:
         self.set(not self.on.is_set())
@@ -102,43 +78,7 @@ class Narrator:
         return self.speaking or not self.texts.empty() or time.time() < self.quiet_until
 
     def close(self) -> None:
-        self._restore()
-
-    # ---- other apps quieter ---------------------------------------------
-    def _sessions(self):
-        from pycaw.pycaw import AudioUtilities
-
-        me = os.getpid()
-        for s in AudioUtilities.GetAllSessions():
-            if s.Process and s.Process.pid != me:
-                yield s
-
-    def _duck(self) -> None:
-        try:
-            sessions = list(self._sessions())
-            for s in sessions:
-                if s.Process.pid not in self.saved_volumes:
-                    self.saved_volumes[s.Process.pid] = s.SimpleAudioVolume.GetMasterVolume()
-            # Write originals to disk BEFORE lowering anything.
-            names = {s.Process.name(): self.saved_volumes[s.Process.pid] for s in sessions}
-            SAVED.write_text(json.dumps(names), encoding="utf-8")
-            for s in sessions:
-                s.SimpleAudioVolume.SetMasterVolume(self.saved_volumes[s.Process.pid] * self.s.duck_volume, None)
-        except Exception as e:
-            print(f"[narrate] could not lower other apps: {e}", flush=True)
-
-    def _restore(self) -> None:
-        if not self.saved_volumes:
-            return
-        try:
-            for s in self._sessions():
-                if s.Process.pid in self.saved_volumes:
-                    s.SimpleAudioVolume.SetMasterVolume(self.saved_volumes[s.Process.pid], None)
-        except Exception as e:
-            print(f"[narrate] could not restore volumes: {e}", flush=True)
-            return  # keep the file so the next start retries
-        self.saved_volumes = {}
-        SAVED.unlink(missing_ok=True)
+        self.ducker.restore()
 
     # ---- speaking -------------------------------------------------------
     def _loop(self) -> None:
