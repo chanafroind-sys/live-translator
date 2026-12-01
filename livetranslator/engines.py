@@ -68,7 +68,8 @@ def make_recognizer(settings, model_name: str, language: str):
         from .cloud_asr import GroqRecognizer
 
         print(f"[asr] {language}: Groq ({settings.groq_model})", flush=True)
-        return GroqRecognizer(language, settings.groq_model, make_fallback=local)
+        return GroqRecognizer(language, settings.groq_model, make_fallback=local,
+                              backup_model=settings.groq_backup_model)
     print(f"[asr] {language}: local Whisper {model_name}", flush=True)
     return local()
 

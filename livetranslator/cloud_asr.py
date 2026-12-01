@@ -35,7 +35,8 @@ def _wav_bytes(audio: np.ndarray, rate: int = 16000) -> bytes:
 
 
 class GroqRecognizer:
-    def __init__(self, language: str, model: str, make_fallback, timeout: float = 6.0, to_english: bool = False):
+    def __init__(self, language: str, model: str, make_fallback, timeout: float = 6.0, to_english: bool = False,
+                 backup_model: str = ""):
         """to_english=True ("turbo"): Whisper hears Hebrew and returns English
         in the same call (Groq /translations), skipping the separate Claude
         translation; faster, somewhat less accurate."""
@@ -43,6 +44,7 @@ class GroqRecognizer:
         if not self.key:
             raise RuntimeError("GROQ_API_KEY is not set")
         self.language, self.model, self.timeout = language, model, timeout
+        self.backup_model = backup_model  # used when the main model's quota is full
         self.to_english = to_english
         self._make_fallback, self._fallback = make_fallback, None
         self.context = ""
@@ -59,18 +61,10 @@ class GroqRecognizer:
             self._fallback = self._make_fallback()
         return self._fallback.transcribe(audio)
 
-    def transcribe(self, audio: np.ndarray) -> str:
-        if self.failures >= 3:
-            if time.time() < self.retry_at:
-                return self._local(audio)
-            self.failures = 2  # one more cloud attempt
-        self.retry_at = getattr(self, "retry_at", 0.0)
-        peak = float(np.abs(audio).max()) if len(audio) else 0.0
-        if 0 < peak < 0.5:
-            audio = audio * (0.7 / peak)
+    def _send(self, audio: np.ndarray, model: str) -> dict:
         # verbose_json gives per-segment no_speech_prob, to drop what Whisper
         # "hears" in noise (its favourite in Hebrew: "תודה רבה.").
-        fields = {"model": self.model, "response_format": "verbose_json", "temperature": "0"}
+        fields = {"model": model, "response_format": "verbose_json", "temperature": "0"}
         if not self.to_english:  # the /translations endpoint only takes 'en'
             fields["language"] = self.language
         # Whisper's prompt steers spelling: tech words people mix into Hebrew,
@@ -92,15 +86,34 @@ class GroqRecognizer:
                    f"Content-Type: audio/wav\r\n\r\n".encode())
         body.write(_wav_bytes(audio))
         body.write(f"\r\n--{boundary}--\r\n".encode())
+        with self.session.lock:
+            r = self.session.request(path, body.getvalue(), {
+                "Authorization": f"Bearer {self.key}",
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+            })
+            return json.loads(r.read().decode("utf-8"))
+
+    def transcribe(self, audio: np.ndarray) -> str:
+        if self.failures >= 3:
+            if time.time() < self.retry_at:
+                return self._local(audio)
+            self.failures = 2  # one more cloud attempt
+        self.retry_at = getattr(self, "retry_at", 0.0)
+        peak = float(np.abs(audio).max()) if len(audio) else 0.0
+        if 0 < peak < 0.5:
+            audio = audio * (0.7 / peak)
         from . import net
 
         try:
-            with self.session.lock:
-                r = self.session.request(path, body.getvalue(), {
-                    "Authorization": f"Bearer {self.key}",
-                    "Content-Type": f"multipart/form-data; boundary={boundary}",
-                })
-                data = json.loads(r.read().decode("utf-8"))
+            try:
+                data = self._send(audio, self.model)
+            except urllib.error.HTTPError as e:
+                if e.code != 429 or not self.backup_model:
+                    raise
+                # Free tier: 20 requests a minute per model. Clause-by-clause
+                # speech can pass that; the other model has its own quota.
+                print(f"[asr] {self.model} busy, using {self.backup_model}", flush=True)
+                data = self._send(audio, self.backup_model)
             kept = []
             for seg in data.get("segments") or []:
                 # Whisper's stock phrases on noise need only a hint of doubt.

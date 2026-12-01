@@ -1,6 +1,6 @@
 """Speaking direction: your Hebrew (real mic) -> English voice (virtual mic).
 
-    real microphone ──► MicCapture ──┬──► PhraseSegmenter ─► Whisper (he) ─► he→en ─► Piper voice ─┐
+    real microphone ──► MicCapture ──┬──► ClauseSegmenter ─► Whisper (he) ─► he→en ─► Piper voice ─┐
                                      │                                                             │
                                      └──► Mixer: your voice (quiet) + English voice (loud) ◄───────┘
                                                   │
@@ -19,7 +19,8 @@ import warnings
 
 import numpy as np
 
-from .audio import FRAME, SAMPLE_RATE, PhraseSegmenter
+from .audio import FRAME, SAMPLE_RATE
+from .clause_cut import is_cut_hallucination, make_speech_segmenter
 
 import re
 
@@ -107,7 +108,7 @@ class SpeakPipeline:
         self.output_is_virtual = False
         self.seg_frames: "queue.Queue[np.ndarray]" = queue.Queue()
         self.mix_frames: "queue.Queue[np.ndarray]" = queue.Queue(maxsize=50)
-        self.phrases: "queue.Queue[tuple[np.ndarray, float]]" = queue.Queue(maxsize=4)
+        self.phrases: "queue.Queue[tuple[np.ndarray, float, bool]]" = queue.Queue(maxsize=4)
         self.texts: "queue.Queue[tuple[str, float]]" = queue.Queue()
         self.tts = np.zeros(0, np.float32)  # English audio waiting to be mixed in
         self.tts_lock = threading.Lock()
@@ -331,7 +332,7 @@ class SpeakPipeline:
         return first
 
     def _segment_loop(self) -> None:
-        seg = PhraseSegmenter(self.s.mic_speech_threshold, self.s.silence_end_sec, self.s.max_phrase_sec, adaptive=True)
+        seg = make_speech_segmenter(self.s)
         while not self.stopping.is_set():
             try:
                 frame = self.seg_frames.get(timeout=0.2)
@@ -344,16 +345,17 @@ class SpeakPipeline:
             seg.silence_frames = int(pause * SAMPLE_RATE / FRAME)
             phrase = seg.push(frame)
             if phrase is not None:
+                item = (phrase, time.time(), seg.starts_mid_speech)
                 try:
-                    self.phrases.put_nowait((phrase, time.time()))
+                    self.phrases.put_nowait(item)
                 except queue.Full:
                     self.phrases.get_nowait()
-                    self.phrases.put_nowait((phrase, time.time()))
+                    self.phrases.put_nowait(item)
 
     def _work_loop(self) -> None:
         while not self.stopping.is_set():
             try:
-                audio, ended_at = self.phrases.get(timeout=0.2)
+                audio, ended_at, mid_word = self.phrases.get(timeout=0.2)
             except queue.Empty:
                 continue
             if not self.enabled.is_set():
@@ -375,6 +377,8 @@ class SpeakPipeline:
                   f"recognised in {time.time() - t0:.1f}s: {hebrew!r}", flush=True)
             if hebrew and _FILLER.fullmatch(hebrew.strip()):
                 continue  # "אה", "אממ": nothing to say
+            if is_cut_hallucination(hebrew, mid_word):
+                continue  # Whisper's "תודה רבה" for half a word
             if hebrew:
                 # Hand off: the next phrase is recognised while this one is
                 # being translated and voiced.

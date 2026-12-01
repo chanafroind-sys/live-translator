@@ -22,7 +22,7 @@
 ## כיוון הדיבור (`speak.py`)
 
 ```
- המיקרופון האמיתי ──► MicCapture ──┬──► PhraseSegmenter ─► Whisper small (he) ─► Argos he→en ─► Kokoro ─┐
+ המיקרופון האמיתי ──► MicCapture ──┬──► ClauseSegmenter ─► Whisper small (he) ─► Argos he→en ─► Kokoro ─┐
                                    │                                                                    │
                                    └──► Mixer: הקול שלך (חלש) + האנגלית (חזק) ◄──────────────────────────┘
                                                 │ 48kHz
@@ -35,6 +35,7 @@
 - **מניעת לולאה:** אם המיקרופון שמוגדר כברירת מחדל ב-Windows הוא הכבל הווירטואלי, התוכנה בוחרת את המיקרופון האמיתי. אחרת היא הייתה מקליטה את הפלט של עצמה.
 - **במצב בדיקה** (אין כבל), האנגלית יוצאת לרמקולים, והקול שלך לא מוחזר אלייך.
 - **הקול מתחיל לפני שכל הטקסט מוכן:** הוא מושמע משפט אחרי משפט.
+- **חיתוך אחרי כל פסיק** (`clause_cut.py`): `ClauseSegmenter` יורש מ-`PhraseSegmenter` וסוגר קטע בירידה קצרה בעוצמה, יחסית לעוצמת הדיבור שנלמדת תוך כדי. בתקרה הוא חותך ברגע הכי שקט בשנייה האחרונה ומעביר את השאר לקטע הבא. הכתוביות ממשיכות עם `PhraseSegmenter`.
 
 ## מצב ענן (`cloud.py`)
 
@@ -58,6 +59,7 @@
 | `livetranslator/spm_tokenizer.py` | קריאת קובץ SentencePiece בלי הספרייה `sentencepiece` (ראו למטה) |
 | `livetranslator/cloud.py` | מצב ענן: תרגום רציף וקול של Azure |
 | `livetranslator/speak.py` | כיוון הדיבור: מיקרופון ← אנגלית ← מיקרופון וירטואלי |
+| `livetranslator/clause_cut.py` | חיתוך הדיבור שלך אחרי כל פסיק, וסינון "תודה רבה" מומצא אחרי חיתוך |
 | `livetranslator/ui.py` | חלון הכתוביות ושורת הסטטוס של שני הכיוונים |
 | `livetranslator/config.py` | הגדרות ברירת מחדל וקריאת `config.json` |
 | `livetranslator/download_models.py` | הורדה חד-פעמית של המודלים |

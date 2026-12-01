@@ -29,6 +29,8 @@ class Settings:
     # ~0.5 s instead of ~5 s, and better Hebrew. Falls back to local.
     cloud_asr: bool = True
     groq_model: str = "whisper-large-v3"
+    # Its free quota is 20 requests a minute; past that, this model (own quota).
+    groq_backup_model: str = "whisper-large-v3-turbo"
     claude_translation: bool = True
     # So Hebrew subtitles address you correctly ("ספרי לי" vs "ספר לי").
     my_gender: str = "female"
@@ -118,6 +120,12 @@ class Settings:
     # 0 = while translating, they hear only the English (your Hebrew is muted).
     original_voice_gain: float = 0.0
     mic_speech_threshold: float = 0.012
+    # Your speech is translated clause by clause (clause_cut.py): once a phrase
+    # is this long, it ends at the next comma-sized pause...
+    speak_clause_sec: float = 1.2
+    speak_clause_pause_sec: float = 0.15
+    # ...and is cut here even without a pause (subtitles use max_phrase_sec).
+    speak_max_phrase_sec: float = 4.0
     speak_on_at_start: bool = False
     # While the app runs, make "CABLE Output" the Windows default mic so every
     # app gets it automatically; put your previous mic back on exit.

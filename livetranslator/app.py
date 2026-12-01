@@ -26,7 +26,7 @@ def merge_backlog(q, audio, ended_at, max_sec: float = 20.0):
     parts = [audio]
     while sum(len(p) for p in parts) < max_sec * SAMPLE_RATE:
         try:
-            nxt, ended_at = q.get_nowait()
+            nxt, ended_at, *_ = q.get_nowait()  # speak.py adds a mid-word flag
         except queue.Empty:
             break
         parts.append(nxt)
@@ -371,7 +371,9 @@ def run_speak_file(path: str, out_path: str, volume: float = 1.0) -> None:
     rec = make_recognizer(s, s.speak_whisper_model, "he")
     tr = make_translator(s, "he", "en", s.he_en_model_dir)
     voice = make_voice(s, MODELS_DIR)
-    seg = PhraseSegmenter(s.mic_speech_threshold, s.silence_end_sec, s.max_phrase_sec, adaptive=True)
+    from .clause_cut import make_speech_segmenter
+
+    seg = make_speech_segmenter(s)
     a = a * volume  # --volume: simulate a quiet microphone
     a = np.concatenate([np.random.normal(0, 0.0003, SAMPLE_RATE * 2).astype(np.float32), a])  # room noise lead-in
     out = []
