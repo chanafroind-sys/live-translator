@@ -138,6 +138,16 @@ class Settings:
     speak_clause_pause_sec: float = 0.3
     # ...and is cut here even without a pause (subtitles use max_phrase_sec).
     speak_max_phrase_sec: float = 4.0
+    # Better: stream your voice to ElevenLabs (speak_stream.py, needs the
+    # "Speech to Text" permission) and cut by meaning: a clause goes to
+    # translation after a comma once it has min_words words and the
+    # recognizer wrote `lookahead` more after it. The stream ends a segment
+    # only after a long pause (shorter cut context and broke words). Falls
+    # back to the clause cut above when unavailable.
+    speak_stream_asr: bool = True
+    speak_stream_min_words: int = 4
+    speak_stream_lookahead: int = 1
+    speak_stream_commit_sec: float = 0.6
     speak_on_at_start: bool = False
     # While the app runs, make "CABLE Output" the Windows default mic so every
     # app gets it automatically; put your previous mic back on exit.

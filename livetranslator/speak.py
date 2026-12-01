@@ -331,6 +331,35 @@ class SpeakPipeline:
             first = first or time.time()
         return first
 
+    stream = None
+    stream_off = False  # unavailable (no key/permission, offline): phrase path
+
+    def _stream(self):
+        """The streaming recognizer, or None to use the phrase path (also in turbo)."""
+        if self.turbo or self.stream_off or not self.s.speak_stream_asr:
+            return None
+        if self.stream is None:
+            from .speak_stream import SpeechStream
+
+            try:
+                self.stream = SpeechStream(self.s, self._stream_piece)
+                print("[speak] he: ElevenLabs realtime (clause by clause)", flush=True)
+            except RuntimeError as e:  # no ElevenLabs key
+                print(f"[speak] streaming unavailable ({e}): phrase path", flush=True)
+                self.stream_off = True
+                return None
+        if self.stream.failed:
+            print(f"[speak] streaming unavailable ({self.stream.failed}): phrase path", flush=True)
+            self.stream.close()
+            self.stream, self.stream_off = None, True
+            return None
+        return self.stream
+
+    def _stream_piece(self, hebrew: str, ready_at: float) -> None:
+        print(f"[speak] stream piece: {hebrew!r}", flush=True)
+        if self.enabled.is_set() and not _FILLER.fullmatch(hebrew.strip()):
+            self.texts.put((hebrew, ready_at, False))
+
     def _segment_loop(self) -> None:
         seg = make_speech_segmenter(self.s)
         while not self.stopping.is_set():
@@ -339,6 +368,10 @@ class SpeakPipeline:
             except queue.Empty:
                 continue
             if not self.enabled.is_set():
+                continue
+            stream = self._stream()
+            if stream:  # heard like dictation, cut by meaning (speak_stream.py)
+                stream.push(frame)
                 continue
             # Turbo ends a phrase after a shorter pause.
             pause = self.s.turbo_silence_sec if self.turbo else self.s.silence_end_sec

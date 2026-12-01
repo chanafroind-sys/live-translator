@@ -5,6 +5,9 @@ Starts the app with the microphone replaced by "what the speakers play"
 records "CABLE Output" (exactly what Zoom would receive) and transcribes it.
 
     .venv\\Scripts\\python tools\\e2e_speak_test.py samples\\hebrew_test.wav
+    .venv\\Scripts\\python tools\\e2e_speak_test.py samples\\hebrew_long_test.wav speak_stream_asr=false
+
+Extra name=value arguments override settings for this run (A/B).
 """
 import json
 import os
@@ -24,7 +27,19 @@ sys.stdout.reconfigure(encoding="utf-8")
 LISTEN = 45
 
 
-def main(wav: str) -> None:
+def _overrides(args: list[str]) -> dict:
+    """["speak_stream_asr=false", "speak_clause_sec=2.5"] -> settings (JSON values)."""
+    out = {}
+    for arg in args:
+        name, _, value = arg.partition("=")
+        try:
+            out[name] = json.loads(value)
+        except ValueError:
+            out[name] = value  # a plain string
+    return out
+
+
+def main(wav: str, overrides: dict) -> None:
     import soundcard as sc
 
     from livetranslator.hotkeys import _parse  # noqa: F401  (import check)
@@ -33,7 +48,7 @@ def main(wav: str) -> None:
     cfg = ROOT / "config.json"
     backup = cfg.read_text(encoding="utf-8-sig") if cfg.exists() else None
     data = json.loads(backup) if backup else {}
-    data.update({"mic_device": "loopback", "speak_on_at_start": True, "start_hidden": True})
+    data.update({"mic_device": "loopback", "speak_on_at_start": True, "start_hidden": True, **overrides})
     cfg.write_text(json.dumps(data), encoding="utf-8")
     log = ROOT / "e2e.log"
     app = subprocess.Popen([sys.executable, "-W", "ignore", "-m", "livetranslator"], cwd=ROOT,
@@ -83,4 +98,4 @@ def main(wav: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], _overrides(sys.argv[2:]))
