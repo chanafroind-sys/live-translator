@@ -129,6 +129,7 @@ class ClaudeTranslator:
         self.retry_at = 0.0
         # Own kept-alive connection per direction, so they never wait on each other.
         self.session = net.Session("api.anthropic.com", timeout)
+        self.session.keep_warm("/v1/models", {"x-api-key": self.key, "anthropic-version": "2026-10-21"})
 
     def translate(self, text: str) -> str:
         return " ".join(self.translate_stream(text)).strip()

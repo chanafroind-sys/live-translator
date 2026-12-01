@@ -65,11 +65,14 @@ class Narrator:
 
     def _load_voice(self) -> None:
         try:
-            from .engines import Voice
+            from .eleven_tts import ElevenVoice
+            from .engines import make_hebrew_voice
 
             t0 = time.time()
-            self.voice = Voice(self.s.hebrew_voice, self.models_dir)
-            list(self.voice.speak("שלום"))  # warm up
+            voice = make_hebrew_voice(self.s, self.models_dir)
+            if not isinstance(voice, ElevenVoice):
+                list(voice.speak("שלום"))  # warm up the local model (the cloud needs none)
+            self.voice = voice
             print(f"[narrate] Hebrew voice ready in {time.time() - t0:.1f}s", flush=True)
         except Exception as e:
             print(f"[narrate] Hebrew voice unavailable: {e}", flush=True)
@@ -170,10 +173,13 @@ class Narrator:
                         self.speaking = True
                         try:
                             t0 = time.time()
-                            pcm = np.concatenate(list(self.voice.speak(text)))
-                            print(f"[narrate] voiced in {time.time() - t0:.1f}s: {text}", flush=True)
-                            self.quiet_until = time.time() + len(pcm) / rate + 0.4
-                            player.play(pcm * self.s.narration_volume)
+                            first = True
+                            for pcm in self.voice.speak(text):  # play while the rest streams in
+                                if first:
+                                    print(f"[narrate] voiced in {time.time() - t0:.1f}s: {text}", flush=True)
+                                    first = False
+                                self.quiet_until = time.time() + len(pcm) / rate + 0.4
+                                player.play(pcm * self.s.narration_volume)
                             self.quiet_until = time.time() + 0.4
                         finally:
                             self.speaking = False

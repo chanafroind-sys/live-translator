@@ -54,6 +54,29 @@
 - אם המסך השתנה (מסך שני נותק, רזולוציה אחרת), העיגול נפתח בתוך המסך.
 - **אם בכל זאת אין עיגול:** לחיצה כפולה על **Live Translator** בשולחן העבודה.
 
+### קול טבעי מהענן (ElevenLabs)
+
+כשמוגדר `ELEVENLABS_API_KEY`, שני הכיוונים מדברים בקול של ElevenLabs (המודל Eleven v4 Turbo):
+- **הקול האנגלי** שהצד השני שומע: Sarah, קול נשי בוגר ובטוח.
+- **ההקראה בעברית** שאת שומעת: Matilda, קול נשי.
+
+| | זמן עד שהקול מתחיל (נמדד) |
+|---|---|
+| ElevenLabs, אנגלית / עברית | **0.20 / 0.19 שנייה** |
+| קול מקומי מהיר (Piper) | 0.45 שנייה |
+| קול מקומי טבעי (Kokoro) | 2–4 שניות |
+
+**מקצה לקצה דרך הכבל** (מסוף המשפט שלך עד שהם שומעים אנגלית): **1.1–1.3 שניות, בקול טבעי**.
+
+- **שמירת המפתח** (בחלון PowerShell; המפתח לא מוצג על המסך):
+  ```powershell
+  $k = Read-Host 'Paste your ElevenLabs key' -AsSecureString; [Environment]::SetEnvironmentVariable('ELEVENLABS_API_KEY', [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($k)), 'User'); 'saved'
+  ```
+- **הרשאות למפתח:** רק Text to Speech, Voices (Read), Models ו-User.
+- **אם אין אינטרנט, אם הסינון חוסם, או אם נגמרו הקרדיטים:** התוכנה עוברת לבד לקול המקומי, ומנסה שוב את הענן אחרי כמה דקות.
+- **מחיר:** מסלול Starter נותן 40,000 תווים בחודש. ראיון של שעה בשני הכיוונים הוא בערך 20,000–25,000 תווים (הערכה).
+- **החלפת קול:** ב-`config.json`, בשדות `eleven_voice_en` ו-`eleven_voice_he`.
+
 ### טורבו: מהיר יותר, פחות מדויק
 
 **מפעילים:** בעיגול ← **"טורבו"**, או `Ctrl + Alt + F`.

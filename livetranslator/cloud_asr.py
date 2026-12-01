@@ -48,7 +48,10 @@ class GroqRecognizer:
         self.context = ""
         self.failures = 0
         self.retry_at = 0.0  # after repeated failures, when to try the cloud again
-        self.session = None
+        from . import net
+
+        self.session = net.Session("api.groq.com", timeout)  # kept alive between phrases
+        self.session.keep_warm("/openai/v1/models", {"Authorization": f"Bearer {self.key}"})
 
     def _local(self, audio: np.ndarray) -> str:
         if self._fallback is None:  # loaded only if the cloud ever fails
@@ -92,8 +95,6 @@ class GroqRecognizer:
         from . import net
 
         try:
-            if self.session is None:
-                self.session = net.Session("api.groq.com", self.timeout)  # kept alive between phrases
             with self.session.lock:
                 r = self.session.request(path, body.getvalue(), {
                     "Authorization": f"Bearer {self.key}",

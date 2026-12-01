@@ -94,6 +94,13 @@ class Settings:
     # piper ~1.5 s after you stop talking, kokoro ~5 s (more natural).
     # Switch any time from the tray menu ("קול מהיר").
     tts_engine: str = "piper"
+    # Cloud voice (ElevenLabs) for both directions when ELEVENLABS_API_KEY is
+    # set: natural and ~0.2 s to first audio. The local voice above is the
+    # automatic fallback. Voices: Sarah (EN, mature/confident), Matilda (HE).
+    cloud_voice: bool = True
+    eleven_model: str = "eleven_v4_turbo"
+    eleven_voice_en: str = "EXAVITQu4vr4xnSDxMaL"
+    eleven_voice_he: str = "XrExE9yKIg1WjnnlVkGX"
     # Kokoro female voices: af_heart (default), af_bella, af_sarah, af_nicole,
     # bf_emma (British). Samples: samples/voice_kokoro_*.wav
     kokoro_voice: str = "af_heart"

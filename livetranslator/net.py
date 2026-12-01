@@ -59,8 +59,28 @@ class Session:
 
         self.conn = http.client.HTTPSConnection(self.host, context=CTX, timeout=self.timeout)
 
-    def request(self, path: str, body: bytes, headers: dict):
-        """POST; returns an open response (caller reads it while holding .lock).
+    def keep_warm(self, path: str, headers: dict, every: float = 20.0) -> None:
+        """Open the connection now and keep it open with a cheap GET every
+        `every` seconds. The first phrase otherwise waited for a fresh
+        connection (measured 3.5 s vs ~1.3 s), and so did the first one
+        after a quiet minute, when servers close idle connections."""
+        import threading
+        import time
+
+        def loop():
+            while True:
+                try:
+                    with self.lock:
+                        r = self.request(path, b"", headers, method="GET")
+                        r.read()
+                except Exception:
+                    pass  # offline / blocked: the real request reports it
+                time.sleep(every)
+
+        threading.Thread(target=loop, daemon=True, name=f"warm-{self.host}").start()
+
+    def request(self, path: str, body: bytes, headers: dict, method: str = "POST"):
+        """Send; returns an open response (caller reads it while holding .lock).
 
         Raises Blocked for a content filter's page, urllib-style HTTPError
         for API errors.
@@ -72,7 +92,7 @@ class Session:
             if self.conn is None:
                 self._connect()
             try:
-                self.conn.request("POST", path, body, hdr)
+                self.conn.request(method, path, body or None, hdr)
                 r = self.conn.getresponse()
                 break
             except (ConnectionError, OSError, Exception) as e:

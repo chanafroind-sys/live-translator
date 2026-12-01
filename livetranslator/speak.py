@@ -150,7 +150,13 @@ class SpeakPipeline:
         return self.turbo
 
     def _use_voice(self, engine: str) -> None:
-        """Switch the voice in use without changing the saved preference."""
+        """Switch the voice in use without changing the saved preference.
+        With the cloud voice there is nothing to switch: it is already the
+        fastest and most natural (local voices are only its fallback)."""
+        from .eleven_tts import ElevenVoice
+
+        if isinstance(getattr(self, "voice", None), ElevenVoice):
+            return
         from copy import copy
 
         from .engines import make_voice

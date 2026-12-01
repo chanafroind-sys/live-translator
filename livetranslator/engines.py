@@ -172,11 +172,34 @@ def short_path(p) -> str:
     return buf.value if n else str(p)
 
 
-def make_voice(settings, models_dir: Path):
-    """The English voice: Kokoro (most natural) or Piper (lighter)."""
+def make_local_voice(settings, models_dir: Path):
+    """Local English voice: Kokoro (more natural) or Piper (faster)."""
     if settings.tts_engine == "kokoro":
         return KokoroVoice(settings.kokoro_voice, settings.kokoro_speed, models_dir, settings.cpu_threads)
     return Voice(settings.piper_voice, models_dir)
+
+
+def make_voice(settings, models_dir: Path):
+    """The English voice: ElevenLabs when a key is set (natural and fastest),
+    with the local voice as automatic fallback; otherwise the local voice."""
+    if settings.cloud_voice and os.environ.get("ELEVENLABS_API_KEY"):
+        from .eleven_tts import ElevenVoice
+
+        print(f"[voice] en: ElevenLabs ({settings.eleven_model})", flush=True)
+        return ElevenVoice(settings.eleven_voice_en, settings.eleven_model, "en",
+                           make_fallback=lambda: make_local_voice(settings, models_dir))
+    return make_local_voice(settings, models_dir)
+
+
+def make_hebrew_voice(settings, models_dir: Path):
+    """Voice for the Hebrew narration: ElevenLabs if available, else Piper."""
+    local = lambda: Voice(settings.hebrew_voice, models_dir)  # noqa: E731
+    if settings.cloud_voice and os.environ.get("ELEVENLABS_API_KEY"):
+        from .eleven_tts import ElevenVoice
+
+        print(f"[voice] he: ElevenLabs ({settings.eleven_model})", flush=True)
+        return ElevenVoice(settings.eleven_voice_he, settings.eleven_model, "he", make_fallback=local)
+    return local()
 
 
 def _espeak_data_dir() -> str:

@@ -77,6 +77,8 @@ Every number below was measured **end to end through the real virtual audio cabl
 | One kept-alive HTTPS connection per service | −0.1 to 0.3 s |
 | Polish mode | ±0 s: same call, different instructions (0.77 s vs 0.84 s) |
 | **Turbo mode** (one-call Whisper translation, shorter pause, fast voice) | **1.52 s → 0.57 s** to first English audio, at lower accuracy |
+| **Cloud voice: ElevenLabs Eleven v4 Turbo, streamed** (both languages) | voice starts in **0.2 s** instead of 2–4 s for the local natural voice; end to end **1.1–1.3 s with a natural voice** |
+| Connections opened ahead and kept warm | first phrase 3.5 s → 1.1 s |
 
 A real sample from the test, Hebrew mixed with English tech terms:
 
@@ -131,7 +133,7 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 **Speech:** Whisper large-v3 (Groq) · faster-whisper (local)<br>
 **Translation:** Claude Haiku 5.5 (streaming, context-aware, glossary) · NLLB-200 600M via CTranslate2 (local)<br>
-**Voice:** Piper (English & Hebrew) · Kokoro-82M (ONNX)<br>
+**Voice:** ElevenLabs Eleven v4 Turbo (streamed, English & Hebrew) · Piper / Kokoro-82M (local fallback)<br>
 **Audio:** WASAPI process loopback · VB-CABLE · soundcard · pycaw<br>
 **App:** Python 3.14 · Tkinter (RTL subtitle overlay) · pystray · Win32 via ctypes/comtypes
 
