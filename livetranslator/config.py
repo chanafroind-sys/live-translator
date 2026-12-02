@@ -92,10 +92,25 @@ class Settings:
     # words arrive while they speak and each clause is translated at once,
     # instead of waiting for a pause. Off or unavailable: the phrase path.
     stream_asr: bool = True
+    # scribe_v3_live sends the words every 0.2-0.4 s (scribe_v2_realtime: once
+    # a second, measured), so a finished clause is known ~1 s sooner. Same price.
+    # Both directions use it: your Hebrew too (first word 0.9 s vs 2.2 s).
+    stream_model: str = "scribe_v3_live"
     # A clause goes to translation once it has this many words...
     stream_min_words: int = 4
+    # ...once the recognizer has written this many words after it (it no
+    # longer rewrites the clause). With v3's fast updates, 1 word ~0.3 s.
+    stream_lookahead: int = 1
     # ...and the end of what they said is final after this much silence.
-    stream_silence_sec: float = 0.3
+    # Not shorter: at 0.3 s it closed mid-sentence ("small changes, | good
+    # tests") and the word on the boundary was lost. Sentences ending in
+    # "." / "?" go out at once anyway, without waiting for this.
+    stream_silence_sec: float = 0.5
+    # Read it clearly afterwards (turn_recap.py): their English as live
+    # captions, and once they stop talking for turn_end_sec, their whole
+    # turn translated at once with context, shown under the live lines.
+    turn_recap: bool = True
+    turn_end_sec: float = 1.5
 
     # ---- Speaking direction: your Hebrew -> English voice --------------
     # Hebrew needs the "small" model; "base" garbles Hebrew.

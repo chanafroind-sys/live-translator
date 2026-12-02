@@ -3,7 +3,7 @@
 The phrase path cuts your voice into pieces of audio and recognizes each one
 alone. Short pieces lose their context: one-word pieces came back as
 nonsense ("דמשאיה", "כדשהי פרגמלי"). Here your voice streams to ElevenLabs
-Scribe v2 Realtime (stream_asr.py) like dictation: it hears everything you
+Scribe live (stream_asr.py, settings.stream_model) like dictation: it hears everything you
 said so far and keeps correcting the last words. A clause goes to
 translation once the recognizer has written a comma or period after at
 least `min_words` words and moved on past it (so it won't rewrite it), or,
@@ -23,7 +23,7 @@ from __future__ import annotations
 import time
 
 from .stream_asr import StreamRecognizer, keyterms_from_vocabulary
-from .stream_cut import StreamCutter, _BOUNDARY, _norm
+from .stream_cut import StreamCutter, _norm
 
 # Words that open a new clause in spoken Hebrew.
 HE_JOINERS = {"אבל", "כי", "אז", "לכן", "בגלל", "כאשר", "אם", "או", "אלא", "למרות", "כדי", "שבו", "שבה",
@@ -40,15 +40,8 @@ def is_he_joiner(word: str) -> bool:
 class HebrewCutter(StreamCutter):
     """StreamCutter with Hebrew clause openers instead of English ones."""
 
-    def _find_cut(self, words: list[str]) -> int | None:
-        start = len(self.sent)
-        last_stable = len(words) - self.lookahead
-        for end in range(start + self.min_words, last_stable + 1):
-            if _BOUNDARY.search(words[end - 1]):
-                return end
-            if end - start >= self.long_words and end < len(words) and is_he_joiner(words[end]):
-                return end
-        return None
+    def _is_joiner(self, word: str) -> bool:
+        return is_he_joiner(word)
 
 
 class SpeechStream:
@@ -57,7 +50,7 @@ class SpeechStream:
         self.cutter = HebrewCutter(min_words=settings.speak_stream_min_words,
                                    lookahead=settings.speak_stream_lookahead)
         self.asr = StreamRecognizer("he", self._partial, self._commit,
-                                    silence_sec=settings.speak_stream_commit_sec,
+                                    silence_sec=settings.speak_stream_commit_sec, model=settings.stream_model,
                                     keyterms=keyterms_from_vocabulary())
 
     @property

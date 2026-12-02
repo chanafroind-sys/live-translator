@@ -50,10 +50,14 @@ def cloud_credentials(settings, on_error=None):
 class Pipeline:
     """capture -> segment -> recognize -> translate -> callback."""
 
-    def __init__(self, settings, on_line, on_status, on_ready, on_error, on_partial=None):
+    def __init__(self, settings, on_line, on_status, on_ready, on_error, on_partial=None,
+                 on_caption=None, on_turn=None):
         self.s = settings
         self.on_line, self.on_status, self.on_ready, self.on_error = on_line, on_status, on_ready, on_error
         self.on_partial = on_partial or (lambda en, he: None)
+        # Streaming only (turn_recap.py): live English, then the whole turn in Hebrew.
+        self.on_caption = on_caption or (lambda en: None)
+        self.on_turn = on_turn or (lambda en, he, lag: None)
         self.enabled = threading.Event()
         self.enabled.set()
         self.stopping = threading.Event()
@@ -116,8 +120,19 @@ class Pipeline:
         from .incoming_stream import StreamingIncoming
 
         print("[asr] en: ElevenLabs realtime (clause by clause)", flush=True)
+        on_partial, on_commit = self.on_partial, None
+        if self.s.turn_recap:
+            from .turn_recap import TurnRecap
+
+            recap = TurnRecap(self.translator, self.on_caption, self.on_turn, self.s.turn_end_sec)
+
+            def on_partial(en, he):
+                self.on_partial(en, he)
+                recap.heard(en)
+
+            on_commit = recap.commit
         return StreamingIncoming(
-            self.s, self.translator, self.on_line, on_partial=self.on_partial,
+            self.s, self.translator, self.on_line, on_partial=on_partial, on_commit=on_commit,
             get_narrator=lambda: self.narrator, get_explainer=lambda: self.explainer,
         )
 
@@ -333,6 +348,9 @@ def run_live() -> None:
         on_ready=lambda: ui.post("ready"),
         on_error=lambda t: ui.post("error", t),
         on_partial=lambda en, he: ui.post("partial", en, he),
+        on_caption=lambda en: ui.post("caption", en),
+        on_turn=lambda en, he, lag: (print(f"[turn +{lag:.1f}s] {en} -> {he}", flush=True),
+                                     ui.post("turn", en, he)),
     )
     holder["p"] = p
     from . import net

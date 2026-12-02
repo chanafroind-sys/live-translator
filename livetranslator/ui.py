@@ -91,6 +91,12 @@ class SubtitleWindow:
         self.sent_title = tk.Label(sent, text="", bg=BG, fg=MUTED, font=("Segoe UI", 10))
         self.sent_title.pack(side="right")
 
+        # Their English live, then their whole turn in Hebrew (ui_turn.py).
+        from .ui_turn import TurnPanel
+
+        self.turn_panel = TurnPanel(self.root, settings, self.wrap)
+        self.turn_panel.frame.pack(side="bottom", fill="x", padx=18, pady=(0, 6))
+
         self.body = tk.Frame(self.root, bg=BG)
         self.body.pack(fill="both", expand=True, padx=18, pady=(2, 6))
         self._render()
@@ -102,7 +108,8 @@ class SubtitleWindow:
         self.speak_status.bind("<Button-1>", lambda e: self._toggle_speak())
 
         for widget in (self.root, self.body, top, self.hint, self.hotkey_label, row2,
-                       self.speak_hint, self.speak_hotkey_label, sent, self.sent_label):
+                       self.speak_hint, self.speak_hotkey_label, sent, self.sent_label,
+                       self.turn_panel.frame, self.turn_panel.english, self.turn_panel.hebrew):
             widget.bind("<ButtonPress-1>", self._start_drag)
             widget.bind("<B1-Motion>", self._drag)
             widget.bind("<Button-3>", self._menu)
@@ -194,6 +201,12 @@ class SubtitleWindow:
                     if args[1]:
                         self.partial = args
                         self._render()
+                elif kind == "caption":
+                    self.turn_panel.caption(args[0])
+                    self._fit()
+                elif kind == "turn":
+                    self.turn_panel.turn(*args)
+                    self._fit()
                 elif kind == "ready":
                     self._show_enabled()
                 elif kind == "status":
@@ -311,6 +324,9 @@ class SubtitleWindow:
                 font=("Segoe UI", max(11, int(self.s.font_size * 0.6))),
                 justify="right", anchor="e", wraplength=self.wrap,
             ).pack(fill="x", anchor="e", pady=(2, 0))
+        self._fit()
+
+    def _fit(self) -> None:
         self.root.update_idletasks()
         # Grow upward: keep the window's bottom edge where it is.
         h = self.root.winfo_reqheight()
@@ -401,4 +417,5 @@ class SubtitleWindow:
 
     def _clear(self) -> None:
         self.history.clear()
+        self.turn_panel.clear()
         self._render()

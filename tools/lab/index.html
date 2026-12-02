@@ -1,0 +1,237 @@
+<!doctype html>
+<!-- Translation comparison lab: the page served by tools/lab/server.py.
+     Record yourself reading a text, see it live, then compare every option. -->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>מעבדת השוואת תרגום</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#6b7385; --line:#e3e6ec;
+          --accent:#2f6fed; --rec:#d93838; --good:#1f9d55; --mid:#c98a00; --bad:#d93838; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.55 system-ui, "Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:1100px; margin:0 auto; padding:24px 20px 60px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  h2 { font-size:17px; margin:0 0 12px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 14px; cursor:pointer; }
+  button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  #rec { background:var(--rec); color:#fff; border-color:var(--rec); font-size:18px; padding:12px 26px; }
+  #rec.stop { background:#333; border-color:#333; }
+  .ask { background:#eef4ff; border-radius:10px; padding:10px 14px; margin:10px 0 0; font-size:16px; }
+  .ask .en { direction:ltr; text-align:left; font-weight:600; }
+  .ask .he { color:#555; font-size:14px; }
+  .script { white-space:pre-line; font-size:19px; line-height:1.8; background:#fbfbfd; border:1px dashed var(--line);
+            border-radius:8px; padding:14px 16px; margin-top:12px; }
+  #status { color:var(--muted); min-height:1.5em; margin-top:10px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .two > div { padding:10px 12px; }
+  .two .head { background:#f0f2f6; font-weight:600; font-size:14px; color:var(--muted); }
+  .two .cell { border-top:1px solid var(--line); }
+  .partial { color:var(--muted); font-style:italic; }
+  .card h3 { margin:0; font-size:17px; }
+  .card .desc { color:var(--muted); font-size:14px; margin:2px 0 10px; }
+  .card .top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .metric { font-size:15px; margin:0 0 10px; }
+  .metric b { font-size:20px; }
+  .badge { display:inline-block; min-width:52px; text-align:center; border-radius:20px; padding:1px 8px;
+           font-size:13px; color:#fff; font-weight:600; direction:ltr; }
+  .g { background:var(--good); } .m { background:var(--mid); } .b { background:var(--bad); } .n { background:#9aa1b0; }
+  .rows { display:grid; grid-template-columns:1fr 1fr auto; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .rows > div { padding:8px 10px; border-top:1px solid var(--line); }
+  .rows .head { border-top:0; background:#f0f2f6; font-weight:600; font-size:14px; color:var(--muted); }
+  .star { font-size:20px; padding:4px 12px; }
+  .star.voted { background:#fff4cc; border-color:#e6c200; }
+  .err { color:var(--bad); font-size:14px; }
+  .hear { margin:8px 0; } .hear audio { width:100%; }
+  .legend { color:var(--muted); font-size:14px; }
+  .old button { margin:2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>מעבדת השוואת תרגום</h1>
+  <p class="sub">קוראים טקסט אחד בקול, ורואים את כל אפשרויות התרגום עליו זו ליד זו: מה נשמע, מה תורגם, ותוך כמה שניות.</p>
+
+  <section>
+    <h2>1. איזה כיוון בודקים?</h2>
+    <div class="row">
+      <button id="dir-he" class="on">אני מדברת עברית ← תרגום לאנגלית</button>
+      <button id="dir-en">אני קוראת אנגלית ← תרגום לעברית</button>
+    </div>
+    <div class="row" id="picks"></div>
+    <div id="ask" class="ask" hidden></div>
+    <div id="script" class="script"></div>
+  </section>
+
+  <section>
+    <h2>2. קראי את הטקסט בקול</h2>
+    <div class="row"><button id="rec">● התחלת הקלטה</button></div>
+    <div id="status"></div>
+    <div class="two" style="margin-top:12px">
+      <div class="head">מה נשמע</div><div class="head">התרגום</div>
+      <div id="live-src" class="cell"></div><div id="live-tgt" class="cell"></div>
+    </div>
+  </section>
+
+  <section id="compare" hidden>
+    <h2>3. ההשוואה <span id="cmp-name" class="legend"></span></h2>
+    <p class="legend">המספר ליד כל שורה: כמה שניות אחרי שהמילה האחרונה בה נאמרה הופיע התרגום.
+      <span class="badge g">עד 1.5</span> <span class="badge m">עד 3</span> <span class="badge b">יותר</span></p>
+    <div id="cards"></div>
+  </section>
+
+  <section>
+    <h2>הקלטות קודמות</h2>
+    <div id="old" class="old legend">אין עדיין</div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let direction = "he", scripts = {}, pick = 0, recording = false, current = null;
+
+function srcDir() { return direction === "he" ? "rtl" : "ltr"; }
+function tgtDir() { return direction === "he" ? "ltr" : "rtl"; }
+function badge(sec) {
+  if (sec === null || sec === undefined) return '<span class="badge n">?</span>';
+  const c = sec <= 1.5 ? "g" : sec <= 3 ? "m" : "b";
+  return `<span class="badge ${c}">${sec.toFixed(1)} ש'</span>`;
+}
+function esc(s) { return s.replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+
+function setDirection(d) {
+  direction = d;
+  $("dir-he").classList.toggle("on", d === "he");
+  $("dir-en").classList.toggle("on", d === "en");
+  const list = scripts[d] || [];
+  pick = Math.min(pick, Math.max(0, list.length - 1));
+  $("picks").innerHTML = list.map((x, i) =>
+    `<button data-i="${i}" class="${i === pick ? "on" : ""}">${i + 1}. ${esc(x.title)}</button>`).join("");
+  $("picks").querySelectorAll("button").forEach(b => b.onclick = () => {
+    if (!recording) { pick = +b.dataset.i; setDirection(direction); }
+  });
+  const item = list[pick];
+  $("ask").hidden = !(item && item.ask);
+  if (item && item.ask) $("ask").innerHTML =
+    `ריאן שואל:<div class="en">${esc(item.ask)}</div><div class="he">${esc(item.ask_he || "")}</div>`;
+  $("script").textContent = item ? item.text : "";
+  $("script").dir = srcDir();
+}
+$("dir-he").onclick = () => { if (!recording) { pick = 0; setDirection("he"); } };
+$("dir-en").onclick = () => { if (!recording) { pick = 0; setDirection("en"); } };
+
+async function post(path, body) {
+  const r = await fetch(path, {method: "POST", body: JSON.stringify(body || {})});
+  return r.json();
+}
+
+$("rec").onclick = async () => {
+  if (!recording) {
+    const title = (scripts[direction] || [])[pick];
+    const r = await post("/api/record", {direction, script: title ? title.title : ""});
+    if (r.error) { $("status").textContent = r.error; return; }
+    recording = true;
+    $("rec").textContent = "■ סיום הקלטה"; $("rec").classList.add("stop");
+    $("live-src").innerHTML = ""; $("live-tgt").innerHTML = "";
+    $("live-src").dir = srcDir(); $("live-tgt").dir = tgtDir();
+  } else {
+    recording = false;
+    $("rec").textContent = "● התחלת הקלטה"; $("rec").classList.remove("stop");
+    $("rec").disabled = true;
+    await post("/api/stop");
+  }
+};
+
+function startCompare(e) {
+  current = e.name;
+  $("compare").hidden = false;
+  $("cmp-name").textContent = "(" + e.name + ")";
+  $("cards").innerHTML = e.options.map(o => `
+    <section class="card" id="card-${o.id}">
+      <div class="top">
+        <div><h3>${o.name}</h3><div class="desc">${o.desc}</div></div>
+        <button class="star" data-opt="${o.id}" title="התרגום הכי טוב">☆</button>
+      </div>
+      <p class="metric" id="metric-${o.id}">רץ...</p>
+      <div class="err" id="err-${o.id}"></div>
+      <div class="hear" id="hear-${o.id}" hidden>
+        <button data-opt="${o.id}">▶ לשמוע איך זה יישמע לך</button>
+      </div>
+      <div class="rows" id="rows-${o.id}">
+        <div class="head">מה נשמע</div><div class="head">התרגום</div><div class="head">זמן</div>
+      </div>
+    </section>`).join("");
+  // English recordings: the Hebrew voice over the recording, as the app plays it (hear.py).
+  document.querySelectorAll(".hear button").forEach(b => b.onclick = () => {
+    const box = b.parentElement;
+    const src = `/api/hear?name=${encodeURIComponent(current)}&option=${b.dataset.opt}`;
+    box.innerHTML = `<span class="legend">מכינה את הקול (בהקלטה ארוכה עד כדקה)…</span>`;
+    const audio = Object.assign(document.createElement("audio"), {controls: true, autoplay: true, src});
+    audio.oncanplay = () => box.querySelector(".legend") && box.querySelector(".legend").remove();
+    audio.onerror = () => { box.innerHTML = `<span class="err">לא הצלחתי להכין את הקול</span>`; };
+    box.appendChild(audio);
+  });
+  document.querySelectorAll(".star").forEach(b => b.onclick = async () => {
+    await post("/api/vote", {name: current, option: b.dataset.opt});
+    document.querySelectorAll(".star").forEach(x => { x.classList.remove("voted"); x.textContent = "☆"; });
+    b.classList.add("voted"); b.textContent = "★";
+  });
+}
+
+function onEvent(e) {
+  if (e.type === "status") $("status").textContent = e.text;
+  else if (e.type === "phase" && e.phase === "compare") startCompare(e);
+  else if (e.phase === "live") {
+    if (e.type === "partial") {
+      const p = $("live-src").querySelector(".partial") || $("live-src").appendChild(Object.assign(document.createElement("div"), {className: "partial"}));
+      p.textContent = e.text;
+    } else if (e.type === "piece") {
+      const p = $("live-src").querySelector(".partial");
+      const s = document.createElement("div"); s.textContent = e.source;
+      p ? $("live-src").insertBefore(s, p) : $("live-src").appendChild(s);
+      const t = document.createElement("div");
+      t.innerHTML = esc(e.target) + ` <span class="badge n">תורגם תוך ${e.translate_sec.toFixed(1)} ש'</span>`;
+      $("live-tgt").appendChild(t);
+    }
+  } else if (e.phase === "compare") {
+    if (e.type === "piece") {
+      const rows = $("rows-" + e.option);
+      if (!rows) return;
+      rows.insertAdjacentHTML("beforeend",
+        `<div dir="${srcDir()}">${esc(e.source)}</div><div dir="${tgtDir()}">${esc(e.target)}</div><div>${badge(e.delay)}</div>`);
+    } else if (e.type === "summary") {
+      $("metric-" + e.option).innerHTML = e.avg_word === null ? "אין מדידת זמנים" :
+        `כל מילה הופיעה מתורגמת <b>${e.avg_word.toFixed(1)}</b> שניות אחרי שנאמרה, בממוצע` +
+        ` · ${e.pieces} קטעים`;
+    } else if (e.type === "error") {
+      $("err-" + e.option).textContent = "לא עבד: " + e.text;
+    }
+  }
+  if (e.type === "done") {
+    $("rec").disabled = false; loadState();
+    if (e.name && e.name === current && e.name.endsWith("-en"))
+      document.querySelectorAll(".hear").forEach(h => h.hidden = false);
+  }
+}
+
+async function loadState() {
+  const s = await (await fetch("/api/state")).json();
+  scripts = s.scripts;
+  if (!$("script").textContent) setDirection(direction);
+  $("old").innerHTML = s.recordings.length ? s.recordings.map(n =>
+    `<button data-name="${n}">להשוות שוב: ${n}</button>`).join("") : "אין עדיין";
+  $("old").querySelectorAll("button").forEach(b => b.onclick = async () => {
+    direction = b.dataset.name.endsWith("-en") ? "en" : "he"; setDirection(direction);
+    const r = await post("/api/compare", {name: b.dataset.name});
+    if (r.error) $("status").textContent = r.error;
+  });
+}
+
+new EventSource("/events").onmessage = m => onEvent(JSON.parse(m.data));
+loadState();
+</script>
+</body>
+</html>

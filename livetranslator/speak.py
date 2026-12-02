@@ -65,6 +65,9 @@ def find_devices(sc, mic_name: str, out_name: str):
 
 
 MAX_BACKLOG_FRAMES = 3  # ~90 ms of your voice may wait for the output
+# A guessed sentence end is settled by the next partial (~0.3 s); with no
+# newer text by then she paused, so the end was real and the voice goes on.
+GUESS_WAIT_SEC = 0.8
 
 
 def catch_up(q: "queue.Queue[np.ndarray]", frame: np.ndarray) -> np.ndarray:
@@ -433,9 +436,16 @@ class SpeakPipeline:
             else:
                 clauses = stream(text) if stream else [self.translator.translate(text)]
             parts, first_audio = [], None
+            check = getattr(text, "check", None)  # a guessed sentence end (sentence_guess.py)
             for clause in clauses:  # voice each clause as soon as Claude writes it
                 if not clause or not self.enabled.is_set():
                     continue
+                if check:  # decided by now, usually: translating took longer than the next partial
+                    if not check.wait(GUESS_WAIT_SEC):
+                        print(f"[speak] taken back before speaking: {text!r}", flush=True)
+                        getattr(self.translator, "forget", lambda t: None)(text)
+                        break
+                    check = None
                 if not parts:
                     print(f"[speak] first words after {time.time() - t0:.2f}s", flush=True)
                 parts.append(clause)

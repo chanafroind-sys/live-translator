@@ -18,6 +18,9 @@ import warnings
 import numpy as np
 
 from .duck import Ducker, restore_saved_volumes
+from .tempo import Stretcher, rate_for
+
+HEBREW_CHARS_PER_SEC = 11.3  # ElevenLabs Hebrew, measured
 
 
 class Narrator:
@@ -32,8 +35,13 @@ class Narrator:
         self.quiet_until = 0.0
         self.speaking = False  # from taking a text until its audio has played
         self.voice = None
+        # Voiced audio waiting to be played: ("start", queued_at) / pcm / ("end",).
+        # The next clause is voiced while the current one plays (no gap), and
+        # how late a clause starts sets how fast it plays (tempo.py).
+        self.audio: "queue.Queue" = queue.Queue()
         restore_saved_volumes()  # left over from a crash / forced close
         self.ducker = Ducker(settings)
+        threading.Thread(target=self._voice_loop, daemon=True, name="narrate-voice").start()
         threading.Thread(target=self._loop, daemon=True, name="narrate").start()
         # Loading the Hebrew voice (with its niqqud model) takes ~8 s: do it
         # now, in the background, so the first narration isn't late.
@@ -62,6 +70,7 @@ class Narrator:
             self.on.clear()
             while not self.texts.empty():
                 self.texts.get_nowait()
+            self._drop_audio()
             self.ducker.restore()
 
     def toggle(self) -> bool:
@@ -75,12 +84,47 @@ class Narrator:
 
     def busy(self) -> bool:
         """True while we are (about to be) speaking, plus a short tail."""
-        return self.speaking or not self.texts.empty() or time.time() < self.quiet_until
+        return (self.speaking or not self.texts.empty() or not self.audio.empty()
+                or time.time() < self.quiet_until)
 
     def close(self) -> None:
         self.ducker.restore()
 
     # ---- speaking -------------------------------------------------------
+    def _drop_audio(self) -> None:
+        while not self.audio.empty():
+            self.audio.get_nowait()
+
+    def _backlog_sec(self, queued_at: float) -> float:
+        """How far behind a clause starts: how long its translation has waited
+        (beyond the normal ~0.3 s to voice it), plus translations not voiced yet."""
+        texts = sum(len(t[3]) for t in list(self.texts.queue) if t[0] == 0)
+        return max(0.0, time.time() - queued_at - 0.3) + texts / HEBREW_CHARS_PER_SEC
+
+    def _voice_loop(self) -> None:
+        """Texts -> audio, running ahead of the player."""
+        while self.voice is None:  # loading in the background
+            time.sleep(0.1)
+        while True:
+            priority, _, queued_at, text = self.texts.get()
+            if not self.on.is_set():
+                continue
+            if priority and time.time() - queued_at > 8:
+                continue  # explanation went stale while they kept talking
+            self.speaking = True
+            self.audio.put(("start", queued_at))
+            t0, first = time.time(), True
+            try:
+                for pcm in self.voice.speak(text):
+                    if not self.on.is_set():
+                        break
+                    if first:
+                        print(f"[narrate] voiced in {time.time() - t0:.1f}s: {text}", flush=True)
+                        first = False
+                    self.audio.put(pcm)
+            finally:
+                self.audio.put(("end",))
+
     def _loop(self) -> None:
         """One output stream kept open for the app's whole life.
 
@@ -97,32 +141,32 @@ class Narrator:
         rate = self.voice.sample_rate
         block = rate // 20  # 50 ms
         silence = np.zeros(block, np.float32)
+        stretcher = Stretcher(1.0, rate)
         while True:
             try:
                 with sc.default_speaker().player(samplerate=rate, channels=1, blocksize=block) as player:
                     while True:
                         try:
-                            priority, _, queued_at, text = self.texts.get(timeout=0.05)
+                            item = self.audio.get(timeout=0.05)
                         except queue.Empty:
+                            if self.texts.empty():
+                                self.speaking = False
                             player.play(silence)
                             continue
-                        if not self.on.is_set():
-                            continue
-                        if priority and time.time() - queued_at > 8:
-                            continue  # explanation went stale while they kept talking
-                        self.speaking = True
-                        try:
-                            t0 = time.time()
-                            first = True
-                            for pcm in self.voice.speak(text):  # play while the rest streams in
-                                if first:
-                                    print(f"[narrate] voiced in {time.time() - t0:.1f}s: {text}", flush=True)
-                                    first = False
-                                self.quiet_until = time.time() + len(pcm) / rate + 0.4
-                                player.play(pcm * self.s.narration_volume)
-                            self.quiet_until = time.time() + 0.4
-                        finally:
-                            self.speaking = False
+                        if isinstance(item, tuple):
+                            if item[0] == "start":  # tempo is set per clause
+                                behind = self._backlog_sec(item[1])
+                                speed = rate_for(behind)
+                                if speed > 1.0:
+                                    print(f"[narrate] behind {behind:.1f}s: x{speed}", flush=True)
+                                stretcher = Stretcher(speed, rate)
+                                continue
+                            pcm = stretcher.flush()  # "end"
+                        else:
+                            pcm = stretcher.process(item)
+                        if len(pcm) and self.on.is_set():
+                            self.quiet_until = time.time() + len(pcm) / rate + 0.4
+                            player.play(pcm * self.s.narration_volume)
             except Exception as e:  # device unplugged etc.: reopen
                 print(f"[narrate] {e}", flush=True)
                 time.sleep(1)

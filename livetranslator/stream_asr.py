@@ -39,10 +39,10 @@ PREROLL_FRAMES = 10  # ~300 ms sent before the first sound, so no word is clippe
 FATAL = {"auth_error", "quota_exceeded", "unaccepted_terms", "invalid_request", "input_error"}
 
 
-def _query(language: str, silence_sec: float, keyterms: list[str]) -> str:
+def _query(language: str, silence_sec: float, keyterms: list[str], model: str) -> str:
     from urllib.parse import urlencode
 
-    params = [("model_id", "scribe_v2_realtime"), ("audio_format", "pcm_16000"),
+    params = [("model_id", model), ("audio_format", "pcm_16000"),
               ("language_code", language), ("commit_strategy", "vad"),
               ("vad_silence_threshold_secs", f"{silence_sec:.2f}")]
     params += [("keyterms", t) for t in keyterms[:50]]
@@ -58,11 +58,12 @@ def keyterms_from_vocabulary() -> list[str]:
 
 
 class StreamRecognizer:
-    def __init__(self, language: str, on_partial, on_commit, silence_sec: float = 0.3, keyterms=None):
+    def __init__(self, language: str, on_partial, on_commit, silence_sec: float = 0.3, keyterms=None,
+                 model: str = "scribe_v2_realtime"):
         self.key = os.environ.get("ELEVENLABS_API_KEY", "")
         if not self.key:
             raise RuntimeError("ELEVENLABS_API_KEY is not set")
-        self.url = _query(language, silence_sec, list(keyterms or []))
+        self.url = _query(language, silence_sec, list(keyterms or []), model)
         self.on_partial, self.on_commit = on_partial, on_commit
         self.failed: str | None = None
         self.out: "queue.Queue[bytes | None]" = queue.Queue()

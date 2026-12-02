@@ -2,10 +2,12 @@
 
     .venv\\Scripts\\python -m unittest tests.test_speak_stream
 """
+import time
 import unittest
 from unittest import mock
 
 from livetranslator.config import Settings
+from livetranslator.sentence_guess import Check, Piece
 from livetranslator.speak_stream import HebrewCutter, SpeechStream, is_he_joiner
 
 
@@ -50,6 +52,16 @@ class Stream(unittest.TestCase):
         stream._commit("מה שהכי חשוב לי זה קוד נקי, ולכן אני כותבת טסטים.")
         self.assertEqual(got, ["מה שהכי חשוב לי זה קוד נקי,", "ולכן אני כותבת טסטים."])
 
+    def test_sentence_end_goes_out_without_waiting_for_your_next_word(self):
+        c = HebrewCutter(min_words=4, lookahead=1)
+        self.assertEqual(c.partial("אני מפתחת תוכנה כבר שלוש שנים."), ["אני מפתחת תוכנה כבר שלוש שנים."])
+
+    def test_your_voice_uses_the_fast_live_model(self):
+        s = Settings()
+        with mock.patch("livetranslator.speak_stream.StreamRecognizer") as rec:
+            SpeechStream(s, lambda he, t: None)
+        self.assertEqual(rec.call_args.kwargs["model"], s.stream_model)
+
 
 class SpeakFallback(unittest.TestCase):
     def _pipeline(self):
@@ -78,6 +90,37 @@ class SpeakFallback(unittest.TestCase):
         p._stream_piece("אני מפתחת כבר חמש שנים,", 2.0)
         self.assertEqual(p.texts.get_nowait(), ("אני מפתחת כבר חמש שנים,", 2.0, False))
         self.assertTrue(p.texts.empty())
+
+    def _voice(self, piece):
+        """Run the voice loop on one piece; returns (what was voiced, the fake translator)."""
+        import threading
+
+        p = self._pipeline()
+        p.on_line = lambda *a: None
+        p.translator = mock.Mock()
+        p.translator.translate_stream = lambda text: iter(["So first we added a cache."])
+        voiced = []
+        p._queue_voice = lambda clause: voiced.append(clause) or 1.0
+        p.texts.put((piece, 1.0, False))
+        loop = threading.Thread(target=p._voice_loop, daemon=True)
+        loop.start()
+        time.sleep(0.3)
+        p.stopping.set()
+        loop.join(1)
+        return voiced, p.translator
+
+    def test_a_taken_back_guess_is_not_spoken(self):
+        check = Check()
+        check.decide(False)
+        voiced, translator = self._voice(Piece("אז קודם עשו את זה.", check))
+        self.assertEqual(voiced, [])
+        translator.forget.assert_called_once_with("אז קודם עשו את זה.")
+
+    def test_a_guess_that_stands_is_spoken(self):
+        check = Check()
+        check.decide(True)
+        voiced, _ = self._voice(Piece("אז קודם הוספנו קאש.", check))
+        self.assertEqual(voiced, ["So first we added a cache."])
 
 
 if __name__ == "__main__":

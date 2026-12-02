@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "translation-lab",
+      "runtimeExecutable": ".venv\\Scripts\\python.exe",
+      "runtimeArgs": ["-W", "ignore", "tools\\lab\\server.py"],
+      "port": 8765
+    }
+  ]
+}

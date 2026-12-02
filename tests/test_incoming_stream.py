@@ -39,7 +39,8 @@ def make(translator, lines):
     from livetranslator import incoming_stream
 
     with mock.patch.object(incoming_stream, "StreamRecognizer", FakeRecognizer), \
-            mock.patch.object(incoming_stream, "keyterms_from_vocabulary", lambda: []):
+            mock.patch.object(incoming_stream, "keyterms_from_vocabulary", lambda: []), \
+            mock.patch.object(incoming_stream, "their_terms", lambda: []):
         return incoming_stream.StreamingIncoming(Settings(), translator, on_line=lambda en, he, lag: lines.append(he))
 
 
@@ -73,6 +74,47 @@ class Flow(unittest.TestCase):
         self.assertTrue(wait_for(lambda: len(tr.asked) == 2))
         self.assertEqual(tr.asked[1], "then we test it, and only then we ship it.")
         self.assertEqual(inc.merges, 1)
+
+
+class GuessedSentenceEnd(unittest.TestCase):
+    """A sentence end the recognizer only guessed is never said twice."""
+
+    def test_taken_back_piece_is_not_shown(self):
+        from livetranslator.sentence_guess import Check, Piece
+
+        tr, lines = SlowTranslator(), []
+        tr.release.set()
+        inc = make(tr, lines)
+        check = Check()
+        inc.pieces.put((Piece("Did you deploy it to Cuba.", check), time.time(), None))
+        self.assertTrue(wait_for(lambda: tr.asked))
+        check.decide(False)
+        inc.pieces.put((Piece("Did you deploy it to Kubernetes yourself?"), time.time(), None))
+        self.assertTrue(wait_for(lambda: lines))
+        time.sleep(0.05)
+        self.assertEqual(lines, ["HE(Did you deploy it to Kubernetes yourself?)"])
+
+    def test_standing_piece_is_shown(self):
+        from livetranslator.sentence_guess import Check, Piece
+
+        tr, lines = SlowTranslator(), []
+        tr.release.set()
+        inc = make(tr, lines)
+        check = Check()
+        check.decide(True)
+        inc.pieces.put((Piece("Tell me about yourself.", check), time.time(), None))
+        self.assertTrue(wait_for(lambda: lines))
+
+    def test_waiting_piece_taken_back_is_not_merged(self):
+        from livetranslator.incoming_stream import _join
+        from livetranslator.sentence_guess import Check, Piece
+
+        guess, later = Check(), Check()
+        guess.decide(False)
+        joined = _join(Piece("to Cuba.", guess), Piece("to Kubernetes yourself?", later))
+        self.assertEqual(joined, "to Kubernetes yourself?")
+        joined = _join("First,", Piece("then this.", later))
+        self.assertEqual((joined, joined.check), ("First, then this.", later))
 
 
 if __name__ == "__main__":

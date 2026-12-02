@@ -29,9 +29,22 @@ class IsCommentary(unittest.TestCase):
     def test_meta_phrases(self):
         for text in ["Kubernetes-ו-NetExt? No, the phrase is:", "Wait, let me correct that",
                      "the recognizer is cut off here", "I'm leaving it as is", "this may be misheard",
-                     "Unintelligible.", "[inaudible]"]:
+                     "Unintelligible.", "[inaudible]",
+                     # her 8-minute recording, on garbled recognition
+                     "Hmm, that's unclear. Possible reading: but the",
+                     'a cold snap... no, translating: "the chill stuck"']:
             with self.subTest(text=text):
                 self.assertTrue(_is_commentary(text, "x", "en"))
+
+    def test_hebrew_letters_in_english_are_commentary(self):
+        self.assertTrue(_is_commentary('Chani\'s sentence: "עודד משתפר" — here it is likely', "עודד משתפר.", "en"))
+
+    def test_she_may_say_unclear_herself(self):
+        for text, source in [("And if something is unclear, just tell me.", "ואם משהו לא ברור, תגיד."),
+                             ("That could mean a lot of downtime.", "זה יכול להיות הרבה זמן השבתה."),
+                             ("I built myself a voice translator.", "בניתי לעצמי מתרגם קולי.")]:
+            with self.subTest(text=text):
+                self.assertFalse(_is_commentary(text, source, "en"))
 
     def test_real_sentences_with_one_meta_word_pass(self):
         # Dropped live before: the interviewer heard nothing at all.

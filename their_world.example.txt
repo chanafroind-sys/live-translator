@@ -1,0 +1,9 @@
+# העולם שלהם: כמה שורות על מי שמדבר איתך באנגלית (המראיין, החברה, התפקיד).
+# זה עוזר לזיהוי הדיבור לשמוע נכון מילים מהעולם שלהם (Kubernetes ולא "Cuba or Nets"),
+# ולמתרגם להבין למה הם מתכוונים. הוא לא מוסיף לתרגום שום דבר מכאן.
+# כתבי מילים באנגלית באותיות לטיניות: הן נשלחות לזיהוי הדיבור כמילים שצריך לצפות להן.
+# שורות שמתחילות ב-# הן הערות. התרגום קולט שינויים מיד; זיהוי הדיבור רק בהפעלה הבאה.
+
+המראיין: Ryan.
+התפקיד: AI security engineer. Using AI agents to find vulnerabilities in real code bases.
+מילים שהוא עשוי להגיד: vulnerability, CVE, false positive, threat model, exploit, fuzzing, static analysis, pen test, LLM, agent, eval, golden set, Kubernetes, CI/CD, code review, pull request

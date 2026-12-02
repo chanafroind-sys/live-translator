@@ -173,6 +173,8 @@ livetranslator/
 ├── incoming_stream.py   their English → Hebrew clause by clause, while they talk
 ├── stream_asr.py        ElevenLabs realtime speech recognition (WebSocket)
 ├── stream_cut.py        cuts the live transcript into stable, complete clauses
+├── sentence_guess.py    a guessed sentence end can be taken back before it is spoken
+├── tempo.py             faster narration (same pitch) when it falls behind
 ├── claude_translate.py  streamed, context-aware translation + polish mode
 ├── explain.py           personalized term explanations
 ├── engines.py           local Whisper / NLLB / Piper / Kokoro fallbacks
@@ -180,6 +182,7 @@ livetranslator/
 ├── guard.py             always restores the real microphone
 ├── hotkeys.py           global hotkeys
 ├── vocabulary.py        personal terms → recognition hints + translation glossary
+├── background.py        my_world.txt: who you are, so misheard words are understood
 ├── ui_bubble.py         floating bubble with every switch and its live state
 └── ui.py / tray.py      RTL subtitle overlay and system-tray menu
 tools/                   end-to-end tests through the real audio devices, setup scripts
